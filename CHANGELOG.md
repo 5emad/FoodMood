@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.6] - 2026-11-15
+
+### Security
+- Replace inline user-table event handlers with data attributes and delegated click handlers so LDAP identifiers cannot enter executable JavaScript.
+- Trust forwarded request headers only from configured proxy addresses, protecting direct-port installations from spoofed proxy headers.
+- Add regression tests for malicious LDAP identifiers and proxy trust behavior.
+
 ## [1.10.5] - 2026-11-15
 
 ### Security

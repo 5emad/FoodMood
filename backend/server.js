@@ -18,6 +18,7 @@ const connectDB      = require('./src/config/database');
 const errorHandler   = require('./src/middleware/errorHandler');
 const noCache        = require('./src/middleware/noCache');
 const { loginLimiter, apiLimiter } = require('./src/middleware/rateLimiter');
+const { isTrustedProxySocket } = require('./src/helpers/ClientIpHelper');
 
 const authRoutes      = require('./src/routes/authRoutes');
 const foodRoutes      = require('./src/routes/foodRoutes');
@@ -76,7 +77,8 @@ if (isProduction) {
 app.disable('x-powered-by');
 
 // ── Trust proxy (needed for accurate IP rate limiting) ───────────────────────
-app.set('trust proxy', 1);
+// Accept forwarded headers only from configured proxies, including local nginx.
+app.set('trust proxy', isTrustedProxySocket);
 
 const publicDir = path.join(__dirname, 'public');
 const staticCache = isProduction ? '7d' : 0;

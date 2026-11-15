@@ -1113,16 +1113,25 @@ async function loadUsers(page = userPagination.page || 1) {
           <td>${esc(roleLabel[u.role] || u.role)}${u.authSource === 'ldap' || u.ldapUser ? ' (AD)' : ''}</td>
           <td><span class="badge ${statusBadge[u.status] || 'badge-gray'}">${u.status === 'active' ? 'فعال' : 'غیرفعال'}</span></td>
           ${tableActionsHtml(`
-            <button class="btn btn-outline btn-sm" onclick="openEditUser('${esc(String(u._id))}')" title="ویرایش"><i class="fas fa-edit"></i></button>
+            <button class="btn btn-outline btn-sm" data-user-action="edit" data-user-id="${esc(String(u._id))}" title="ویرایش"><i class="fas fa-edit"></i></button>
             ${String(u._id) === String(currentUserId)
               ? '<span class="badge badge-gray" title="حساب خودتان قابل حذف نیست">شما</span>'
-              : `<button class="btn btn-danger btn-sm" onclick="deleteUser('${esc(String(u._id))}')" title="حذف"><i class="fas fa-trash"></i></button>`}
+              : `<button class="btn btn-danger btn-sm" data-user-action="delete" data-user-id="${esc(String(u._id))}" title="حذف"><i class="fas fa-trash"></i></button>`}
           `)}
         </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">کاربری ثبت نشده</td></tr>'}
       </tbody>
     </table>
     ${renderPaginationBar(userPagination, 'goToUsersPage')}`;
 }
+
+document.getElementById('usersTableWrap')?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-user-action][data-user-id]');
+  if (!button) return;
+  const id = button.dataset.userId;
+  if (!usersMap.has(id)) return;
+  if (button.dataset.userAction === 'edit') openEditUser(id);
+  else if (button.dataset.userAction === 'delete') deleteUser(id);
+});
 
 function goToUsersPage(page) {
   const totalPages = Number(userPagination.totalPages || 1);

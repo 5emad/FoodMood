@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const express = require('express');
 const mongoSanitize = require('../src/middleware/mongoSanitize');
+const { isTrustedProxySocket } = require('../src/helpers/ClientIpHelper');
 const { safeJsonForHtml } = require('../src/helpers/ClientErrorHelper');
 
 function check(body, query = {}, params = {}) {
@@ -55,6 +56,24 @@ test('Express rejects encoded NoSQL query operators before a route runs', async 
     const response = await fetch(`http://127.0.0.1:${port}/search?userId%5B%24ne%5D=null`);
     assert.equal(response.status, 400);
     assert.equal((await response.json()).success, false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('only configured proxy sockets may supply forwarded client details', async () => {
+  assert.equal(isTrustedProxySocket('203.0.113.50'), false);
+  assert.equal(isTrustedProxySocket('127.0.0.1'), true);
+  const app = express();
+  app.set('trust proxy', isTrustedProxySocket);
+  app.get('/ip', (req, res) => res.json({ ip: req.ip, protocol: req.protocol }));
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await new Promise((resolve) => server.once('listening', resolve));
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/ip`, {
+      headers: { 'X-Forwarded-For': '198.51.100.9', 'X-Forwarded-Proto': 'https' },
+    });
+    assert.deepEqual(await response.json(), { ip: '198.51.100.9', protocol: 'https' });
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
