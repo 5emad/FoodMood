@@ -15,7 +15,7 @@ function weekSelectLabel(w) {
 export default function ReportsTab() {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [access, setAccess] = useState({ allowed: false, pendingCount: 0, message: '' });
+  const [access, setAccess] = useState({ scope: '', allowed: false, loading: true, message: '' });
   const [weeks, setWeeks] = useState([]);
   const [months, setMonths] = useState([]);
   const [monthsLoaded, setMonthsLoaded] = useState(false);
@@ -30,6 +30,9 @@ export default function ReportsTab() {
   const [printMonthly, setPrintMonthly] = useState('');
   const loadSeq = useRef(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const accessScope = subTab === 'monthly' ? `month:${monthVal}` : `week:${weekId}`;
+  const reportAllowed = access.scope === accessScope && access.allowed;
+  const accessChecking = access.scope !== accessScope || access.loading;
 
   useEffect(() => {
     const refresh = () => {
@@ -48,28 +51,39 @@ export default function ReportsTab() {
     };
   }, []);
 
-  // Fast mount: access + weeks only (months lazy — was scanning all orders)
+  // Fast mount: weeks only (months lazy — was scanning all orders)
   useEffect(() => {
     (async () => {
-      const [acc, w] = await Promise.all([
-        api('/api/admin/reports/access'),
-        api('/api/admin/weeks?noSync=true'),
-      ]);
-      if (acc.success && acc.data) {
-        setAccess({
-          allowed: Boolean(acc.data.allowed),
-          pendingCount: Number(acc.data.pendingCount || 0),
-          message: acc.data.message || '',
-        });
-      } else {
-        setAccess({ allowed: false, pendingCount: 0, message: acc?.message || 'دسترسی گزارش تایید نشد' });
-      }
+      const w = await api('/api/admin/weeks?noSync=true');
       const weekList = w.success ? w.data : [];
       setWeeks(weekList);
       if (weekList.length) setWeekId(weekList.find((x) => x.isActive)?._id || weekList[0]._id);
       setLoading(false);
     })();
   }, []);
+
+  useEffect(() => {
+    if (loading || (subTab === 'monthly' && !monthVal)) return;
+    let cancelled = false;
+    loadSeq.current += 1;
+    setReport(null);
+    setAccess({ scope: accessScope, allowed: false, loading: true, message: '' });
+    const query = subTab === 'monthly'
+      ? `jalaliFrom=${encodeURIComponent(monthVal.split('|')[0])}&jalaliTo=${encodeURIComponent(monthVal.split('|')[1])}`
+      : (weekId ? `weekId=${encodeURIComponent(weekId)}` : 'type=week');
+    api(`/api/admin/reports/access?${query}`).then((result) => {
+      if (cancelled) return;
+      setAccess({
+        scope: accessScope,
+        allowed: Boolean(result.success && result.data?.allowed),
+        loading: false,
+        message: result.data?.message || result.message || 'دسترسی گزارش تایید نشد',
+      });
+    }).catch(() => {
+      if (!cancelled) setAccess({ scope: accessScope, allowed: false, loading: false, message: 'دسترسی گزارش تایید نشد' });
+    });
+    return () => { cancelled = true; };
+  }, [accessScope, loading, refreshVersion, subTab, monthVal, weekId]);
 
   // Load months only when opening monthly tab
   useEffect(() => {
@@ -89,7 +103,7 @@ export default function ReportsTab() {
   }, [subTab, monthsLoaded, monthVal]);
 
   useEffect(() => {
-    if (!access.allowed || loading) return;
+    if (!reportAllowed || loading) return;
     if (subTab === 'monthly' && !monthVal) {
       setReport(null);
       setReportLoading(false);
@@ -98,7 +112,7 @@ export default function ReportsTab() {
     loadReport();
     return () => { loadSeq.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subTab, weeklyTab, weekId, monthVal, access.allowed, loading, refreshVersion]);
+  }, [subTab, weeklyTab, weekId, monthVal, reportAllowed, loading, refreshVersion]);
 
   async function loadReport() {
     const seq = ++loadSeq.current;
@@ -167,19 +181,19 @@ export default function ReportsTab() {
 
   return (
     <section id="tab-reports" className="tab-pane active">
-      {!access.allowed && (
+      {!reportAllowed && !accessChecking && (subTab !== 'monthly' || monthVal) && (
         <div id="reportsGateBanner" className="reports-gate-banner">
           <div className="reports-gate-icon"><i className="fas fa-lock" /></div>
           <div>
-            <div className="reports-gate-title">دسترسی به گزارش‌ها قفل است</div>
-            <div className="reports-gate-text" id="reportsGateText">{access.message || 'ابتدا همه سفارش‌های در انتظار تایید را در بخش سفارش‌ها تایید کنید.'}</div>
+            <div className="reports-gate-title">گزارش هفتهٔ فعال نیاز به تأیید سفارش‌ها دارد</div>
+            <div className="reports-gate-text" id="reportsGateText">{access.message || 'سفارش‌های در انتظار تأیید این هفته را در بخش سفارش‌ها تأیید کنید.'}</div>
           </div>
           <button type="button" className="btn btn-primary" onClick={() => navigate(adminTabPath('orders'))}>
             <i className="fas fa-clipboard-check" /> رفتن به سفارش‌ها
           </button>
         </div>
       )}
-      {access.allowed && (
+      {(
         <div id="reportsContent">
           <SectionHeader
             title="گزارش‌ها"
@@ -201,7 +215,7 @@ export default function ReportsTab() {
                     {weeks.map((w) => <option key={w._id} value={w._id}>{weekSelectLabel(w)}</option>)}
                   </select>
                 )}
-                <button type="button" className="btn btn-primary btn-sm" id="pdfBtn" onClick={downloadPdf}>
+                <button type="button" className="btn btn-primary btn-sm" id="pdfBtn" onClick={downloadPdf} disabled={!reportAllowed}>
                   <i className="fas fa-file-pdf" /> {
                     subTab === 'weekly' && weeklyTab === 'supplier'
                       ? 'PDF تامین‌کننده'
@@ -224,8 +238,8 @@ export default function ReportsTab() {
               <>
                 <div id="weeklyPersonnelPane" hidden={weeklyTab !== 'personnel'}>
                   <div className="print-title" id="printTitleWeekly">{printWeekly}</div>
-                  <div id="weeklyReportWrap"><WeeklyPersonnelReport report={weeklyTab === 'personnel' ? report : null} /></div>
-                  <DailyStatsGrid report={weeklyTab === 'personnel' ? report : null} />
+                  <div id="weeklyReportWrap"><WeeklyPersonnelReport report={reportAllowed && weeklyTab === 'personnel' ? report : null} /></div>
+                  <DailyStatsGrid report={reportAllowed && weeklyTab === 'personnel' ? report : null} />
                 </div>
                 <div id="weeklyPersonnel2Pane" hidden={weeklyTab !== 'personnel2'}>
                   <div className="print-title" id="printTitlePersonnel2">
@@ -234,10 +248,10 @@ export default function ReportsTab() {
                   <div className="section-header no-print" style={{ marginTop: 0 }}>
                     <div>
                       <div className="section-title">گزارش پرسنلی ۲</div>
-                      <div className="section-sub">هفته فعال — غذاهای هر روز به تفکیک روز (غذا ← واحد ← نام)</div>
+                      <div className="section-sub">غذاهای هر روز هفتهٔ انتخاب‌شده به تفکیک روز (غذا ← واحد ← نام)</div>
                     </div>
                   </div>
-                  <WeeklyPersonnelByFoodReport report={weeklyTab === 'personnel2' ? report : null} />
+                  <WeeklyPersonnelByFoodReport report={reportAllowed && weeklyTab === 'personnel2' ? report : null} />
                 </div>
                 <div id="weeklySupplierPane" hidden={weeklyTab !== 'supplier'}>
                   <div className="supplier-report-head no-print">
@@ -246,7 +260,7 @@ export default function ReportsTab() {
                       <div className="section-sub">تعداد پرس هر غذا در هر روز هفته (پرسنل + مهمان)</div>
                     </div>
                   </div>
-                  <SupplierReportView report={weeklyTab === 'supplier' ? report : null} />
+                  <SupplierReportView report={reportAllowed && weeklyTab === 'supplier' ? report : null} />
                 </div>
               </>
             )}
@@ -271,7 +285,7 @@ export default function ReportsTab() {
               </div>
             </div>
             <div id="monthlyReportWrap">
-              {reportLoading ? <AdminSpinner /> : <MonthlyReport report={report} />}
+              {reportLoading ? <AdminSpinner /> : <MonthlyReport report={reportAllowed ? report : null} />}
             </div>
           </div>
         </div>

@@ -1385,7 +1385,10 @@ class AdminController {
 
   static async getReportsAccess(req, res, next) {
     try {
-      const data = await getReportsAccessForUser(req.user);
+      const query = req.query || {};
+      const isRange = Boolean((query.from && query.to) || (query.jalaliFrom && query.jalaliTo) || query.type === 'month');
+      const range = isRange ? (await resolveReportRange(query)).range : undefined;
+      const data = await getReportsAccessForUser(req.user, { weekId: query.weekId, range });
       res.json({ success: true, data });
     } catch (error) {
       next(error);
@@ -1394,7 +1397,6 @@ class AdminController {
 
   static async getReportMonths(req, res, next) {
     try {
-      await assertReportsAccess(req.user);
       const months = await getAvailableReportMonths();
       res.json({ success: true, data: months });
     } catch (error) {
@@ -1404,8 +1406,8 @@ class AdminController {
 
   static async getReports(req, res, next) {
     try {
-      await assertReportsAccess(req.user);
       const { type: reportType, range, title } = await resolveReportRange(req.query);
+      await assertReportsAccess(req.user, { weekId: req.query.weekId, range: reportType === 'month' ? range : undefined });
       const report = await buildReport(range.start, range.end);
       const { orders: _ordersOmit, ...reportSafe } = report;
 
@@ -1433,8 +1435,8 @@ class AdminController {
 
   static async getReportPdf(req, res, next) {
     try {
-      await assertReportsAccess(req.user);
       const { type: reportType, range, title } = await resolveReportRange(req.query);
+      await assertReportsAccess(req.user, { weekId: req.query.weekId, range: reportType === 'month' ? range : undefined });
       const isPersonnel2 = String(req.query.variant || '').toLowerCase() === 'personnel2';
       const [report, settings, reportNumber] = await Promise.all([
         buildReport(range.start, range.end),
@@ -1476,10 +1478,13 @@ class AdminController {
 
   static async getSupplierReport(req, res, next) {
     try {
-      await assertReportsAccess(req.user);
       const { range, title } = await resolveReportRange({
         ...req.query,
         type: 'week',
+      });
+      await assertReportsAccess(req.user, {
+        weekId: req.query.weekId,
+        range: (req.query.from && req.query.to) || (req.query.jalaliFrom && req.query.jalaliTo) ? range : undefined,
       });
       const report = await buildReport(range.start, range.end, { mode: 'prep' });
 
@@ -1509,10 +1514,13 @@ class AdminController {
 
   static async getSupplierReportPdf(req, res, next) {
     try {
-      await assertReportsAccess(req.user);
       const { range, title } = await resolveReportRange({
         ...req.query,
         type: 'week',
+      });
+      await assertReportsAccess(req.user, {
+        weekId: req.query.weekId,
+        range: (req.query.from && req.query.to) || (req.query.jalaliFrom && req.query.jalaliTo) ? range : undefined,
       });
       const [report, settings, reportNumber] = await Promise.all([
         buildReport(range.start, range.end, { mode: 'prep' }),

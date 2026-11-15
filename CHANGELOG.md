@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-11-15
+
+### Fixed
+- Require pending-order approval only for reports that include active weeks. Inactive week reports remain accessible even while other weeks have pending orders.
+- Keep week and month selectors available while a selected report is gated, including in the legacy admin view.
+- Apply the same scoped access rule to report APIs and PDF downloads.
+
 ## [1.10.1] - 2026-11-15
 
 ### Changed

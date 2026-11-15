@@ -70,8 +70,17 @@ function renderEmptyState({ icon = 'fa-inbox', title, desc = '' }) {
   </div>`;
 }
 
-async function refreshReportsAccess() {
-  const data = await api('/api/admin/reports/access');
+function reportAccessQuery() {
+  if (currentSubTab === 'monthly') {
+    const [from, to] = (document.getElementById('monthSelect')?.value || '').split('|');
+    return from && to ? `jalaliFrom=${encodeURIComponent(from)}&jalaliTo=${encodeURIComponent(to)}` : 'type=month';
+  }
+  const weekId = document.getElementById('reportWeekSelect')?.value;
+  return weekId ? `weekId=${encodeURIComponent(weekId)}` : 'type=week';
+}
+
+async function refreshReportsAccess(query = reportAccessQuery()) {
+  const data = await api(`/api/admin/reports/access?${query}`);
   if (data.success && data.data) {
     reportsAccess = data.data;
   }
@@ -87,7 +96,7 @@ function applyReportsAccessUi() {
   const gateText = document.getElementById('reportsGateText');
 
   if (banner) banner.hidden = allowed;
-  if (content) content.style.display = allowed ? '' : 'none';
+  if (content) content.style.display = '';
   if (gateText && reportsAccess.message) gateText.textContent = reportsAccess.message;
   if (badge) {
     if (!allowed && reportsAccess.pendingCount > 0) {
@@ -139,16 +148,13 @@ async function openAdminTab(tabName) {
     tabName = VALID_ADMIN_TABS[0] || 'orders';
   }
   if (tabName === 'reports') {
+    await loadWeeks();
     await refreshReportsAccess();
-    if (!reportsAccess.allowed) {
-      goToOrdersForConfirm();
-      return;
-    }
   }
   activateSidebarTab(tabName);
   document.body.classList.toggle('admin-guests-tab', tabName === 'guests');
   if (!document.getElementById(`tab-${tabName}`)) return;
-  if (tabName === 'reports') loadWeeks().then(() => loadWeeklyReport());
+  if (tabName === 'reports') loadWeeklyReport();
   if (tabName === 'weeks') loadWeeksManager();
   if (tabName === 'users') loadUsers();
   if (tabName === 'departments') loadDepts();
@@ -238,7 +244,12 @@ function onReportWeekChange() {
 }
 
 async function loadSupplierReport() {
-  if (!reportsAccess.allowed) return;
+  await refreshReportsAccess();
+  if (!reportsAccess.allowed) {
+    const wrap = document.getElementById('supplierReportWrap');
+    if (wrap) wrap.innerHTML = '';
+    return;
+  }
   const wrap = document.getElementById('supplierReportWrap');
   if (!wrap) return;
   const weekId = document.getElementById('reportWeekSelect')?.value;
@@ -308,7 +319,12 @@ function renderSupplierReport(report) {
 }
 
 async function loadWeeklyReport() {
-  if (!reportsAccess.allowed) return;
+  await refreshReportsAccess();
+  if (!reportsAccess.allowed) {
+    document.getElementById('weeklyReportWrap').innerHTML = '';
+    document.getElementById('dailyStatsGrid').innerHTML = '';
+    return;
+  }
   const weekId = document.getElementById('reportWeekSelect')?.value;
   const query = weekId ? `weekId=${encodeURIComponent(weekId)}` : 'type=week';
   document.getElementById('weeklyReportWrap').innerHTML = '<div style="padding:28px;text-align:center"><div class="spinner"></div></div>';
@@ -464,7 +480,6 @@ function renderDailyStats(r) {
 }
 
 async function loadMonthlyBySelect() {
-  if (!reportsAccess.allowed) return;
   const sel = document.getElementById('monthSelect');
   if (!sel?.value) {
     await buildMonthOptions();
@@ -477,6 +492,11 @@ async function loadMonthlyBySelect() {
   const [from, to] = val.split('|');
   if (!from || !to) {
     showMonthlyReportPlaceholder();
+    return;
+  }
+  await refreshReportsAccess();
+  if (!reportsAccess.allowed) {
+    document.getElementById('monthlyReportWrap').innerHTML = '';
     return;
   }
   document.getElementById('monthlyReportWrap').innerHTML = '<div style="padding:28px;text-align:center"><div class="spinner"></div></div>';
@@ -592,9 +612,9 @@ async function buildMonthOptions() {
 
 /* ===== PDF Download ===== */
 async function downloadPdf() {
+  await refreshReportsAccess();
   if (!reportsAccess.allowed) {
     notify(reportsAccess.message || 'ابتدا همه سفارش‌ها را تایید کنید.', 'warning', 'PDF');
-    goToOrdersForConfirm();
     return;
   }
   const btn = document.getElementById('pdfBtn');
@@ -2095,7 +2115,6 @@ applyReportsAccessUi();
 const pathTab = tabFromLocation();
 const bootTab = boot.activePage;
 let initialTab = pathTab || (VALID_ADMIN_TABS.includes(bootTab) ? bootTab : 'reports');
-if (!reportsAccess.allowed && initialTab === 'reports') initialTab = 'orders';
 document.body.classList.toggle('admin-guests-tab', initialTab === 'guests');
 openAdminTab(initialTab);
 refreshReportsAccess();

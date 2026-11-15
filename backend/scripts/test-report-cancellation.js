@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Order = require('../src/models/Order');
+const Payment = require('../src/models/Payment');
 const DailyMenu = require('../src/models/DailyMenu');
 const Week = require('../src/models/Week');
 const User = require('../src/models/User');
@@ -39,6 +40,7 @@ for (const isActive of [true, false]) {
     t.mock.method(FoodCategory, 'find', () => query([{ key: 'main', name: 'Main' }]));
     t.mock.method(MenuItem, 'updateOne', async () => ({ modifiedCount: 1 }));
     t.mock.method(Order, 'findOne', ({ orderNumber }) => query(orders.find((o) => o.orderNumber === orderNumber)));
+    t.mock.method(Payment, 'find', () => query([]));
     t.mock.method(Order, 'find', (filter) => {
       assert.deepEqual(filter.status, { $in: ['confirmed'] });
       return query(orders.filter((o) => filter.status.$in.includes(o.status)));
