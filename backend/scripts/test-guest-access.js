@@ -67,3 +67,10 @@ test('magic link is a same-origin path and only its hash is stored', async () =>
   assert.equal(guest.magicTokenHash, crypto.createHash('sha256').update(token).digest('hex'));
   assert.equal(JSON.stringify(result).includes(guest.magicTokenHash), false);
 });
+
+test('guest password API rejects non-string input instead of coercing query objects', async () => {
+  await assert.rejects(
+    access.setGuestPassword(id, { $ne: null }),
+    (error) => error.status === 400,
+  );
+});

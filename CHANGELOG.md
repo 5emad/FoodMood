@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.5] - 2026-11-15
+
+### Security
+- Reject MongoDB operator, dotted, and prototype keys in request bodies and query parameters instead of silently removing them.
+- Require a string for guest password updates, preventing object input from being coerced into a password.
+- Render dynamic error and finance popup text as text in legacy and React interfaces, and escape report error messages before inserting HTML.
+- Add regression tests for NoSQL injection payloads and embedded bootstrap JSON.
+
 ## [1.10.4] - 2026-11-15
 
 ### Fixed

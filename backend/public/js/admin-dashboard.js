@@ -502,7 +502,7 @@ async function loadMonthlyBySelect() {
   document.getElementById('monthlyReportWrap').innerHTML = '<div style="padding:28px;text-align:center"><div class="spinner"></div></div>';
   const data = await api(`/api/admin/reports?jalaliFrom=${encodeURIComponent(from)}&jalaliTo=${encodeURIComponent(to)}`);
   if (!data.success) {
-    document.getElementById('monthlyReportWrap').innerHTML = `<div class="alert alert-danger">${data.message || 'خطا در دریافت گزارش'}</div>`;
+    document.getElementById('monthlyReportWrap').innerHTML = `<div class="alert alert-danger">${esc(data.message || 'خطا در دریافت گزارش')}</div>`;
     return;
   }
   currentMonthlyData = data.data;

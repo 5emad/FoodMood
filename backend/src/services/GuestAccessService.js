@@ -127,8 +127,9 @@ async function revokeSessions(guestId) {
 }
 
 async function setGuestPassword(guestId, password) {
+  if (typeof password !== 'string') throw httpError('ورودی رمز مهمان نامعتبر است');
   const guest = await loadGuestWithSecrets(guestId);
-  const value = String(password ?? '');
+  const value = password;
   if (value) {
     if (value.length < MIN_PASSWORD_LENGTH || !/[A-Za-z]/.test(value) || !/\d/.test(value)) {
       throw httpError(`رمز مهمان باید حداقل ${MIN_PASSWORD_LENGTH} کاراکتر و شامل حرف و عدد باشد`);

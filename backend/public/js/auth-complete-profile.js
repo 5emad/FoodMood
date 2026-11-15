@@ -25,7 +25,8 @@
   function showError(message) {
     if (!error) return;
     error.style.display = 'block';
-    error.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + String(message || '');
+    error.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ';
+    error.appendChild(document.createTextNode(String(message || '')));
   }
 
   function clearError() {

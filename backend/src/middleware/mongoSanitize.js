@@ -1,27 +1,26 @@
-/**
- * Strips MongoDB operator keys (starting with $ or containing .)
- * from req.body, req.query, and req.params to prevent NoSQL injection.
- * Also drops prototype-polluting keys (__proto__, constructor, prototype).
- */
+/** Reject operator and prototype keys before application code builds MongoDB queries. */
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function sanitize(value) {
-  if (value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map(sanitize);
-
-  const cleaned = {};
-  for (const key of Object.keys(value)) {
-    if (key.startsWith('$') || key.includes('.') || FORBIDDEN_KEYS.has(key)) continue;
-    cleaned[key] = sanitize(value[key]);
+function hasUnsafeKey(value) {
+  const pending = [value];
+  const seen = new WeakSet();
+  while (pending.length) {
+    const current = pending.pop();
+    if (!current || typeof current !== 'object' || seen.has(current)) continue;
+    seen.add(current);
+    for (const key of Object.keys(current)) {
+      if (key.startsWith('$') || key.includes('.') || FORBIDDEN_KEYS.has(key)) return true;
+      pending.push(current[key]);
+    }
   }
-  return cleaned;
+  return false;
 }
 
-const mongoSanitize = (req, _res, next) => {
-  if (req.body)   req.body   = sanitize(req.body);
-  if (req.query)  req.query  = sanitize(req.query);
-  if (req.params) req.params = sanitize(req.params);
+const mongoSanitize = (req, res, next) => {
+  if (hasUnsafeKey(req.body) || hasUnsafeKey(req.query) || hasUnsafeKey(req.params)) {
+    return res.status(400).json({ success: false, message: 'ساختار درخواست نامعتبر است' });
+  }
   next();
 };
 

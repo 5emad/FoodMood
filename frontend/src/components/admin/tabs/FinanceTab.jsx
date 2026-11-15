@@ -121,13 +121,17 @@ export default function FinanceTab() {
       title: 'اعمال تخفیف',
       html: `
         <div style="text-align:right;line-height:1.9;font-size:.9rem">
-          <div><strong>${row.fullName || '-'}</strong></div>
-          <div style="color:#64748b">شماره: ${row.statementNumber || '—'}</div>
+          <div><strong id="discount-popup-name"></strong></div>
+          <div style="color:#64748b">شماره: <span id="discount-popup-number"></span></div>
           <div style="margin-top:8px">سهم شخص فعلی: <strong>${money(row.personalAmount)}</strong></div>
           <div>سهم شخص قبل از تخفیف: <strong>${money(personalBefore)}</strong></div>
           <div style="margin-top:4px;font-size:.82rem;color:#64748b">تخفیف فقط از سهم شخص کم می‌شود. ۰٪ = حذف تخفیف</div>
         </div>
       `,
+      didOpen: (popup) => {
+        popup.querySelector('#discount-popup-name').textContent = String(row.fullName || '-');
+        popup.querySelector('#discount-popup-number').textContent = String(row.statementNumber || '—');
+      },
       input: 'number',
       inputLabel: 'درصد تخفیف',
       inputValue: current,
