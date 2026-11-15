@@ -112,6 +112,14 @@ sudo bash /opt/food/deploy/update.sh
 sudo bash /opt/food/deploy/verify-install.sh
 ```
 
+اگر آپدیت قدیمی روی گام **3/13 (MongoDB security patches)** بدون خروجی می‌ماند، نسخهٔ تازهٔ اسکریپت را مستقیم از مخزن اجرا کنید:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/5emad/FoodMood/main/deploy/update.sh | sudo bash
+```
+
+در نسخهٔ جدید، دریافت فهرست بسته‌ها حداکثر ۱۲۰ ثانیه طول می‌کشد و نتیجهٔ مرحلهٔ MongoDB روی ترمینال مشخص می‌شود.
+
 هر به‌روزرسانی پیش از هر تغییری این کارها را انجام می‌دهد:
 
 1. نسخه جدید را در یک پوشه موقت نصب و build می‌کند. اگر این مرحله شکست بخورد، سایت فعلی دست‌نخورده می‌ماند.

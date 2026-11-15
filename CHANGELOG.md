@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.7] - 2026-11-15
+
+### Fixed
+- Bound the MongoDB apt metadata refresh in update step 3 to 120 seconds and show repository progress instead of waiting silently.
+- Continue the application update with a clear warning if apt metadata cannot be refreshed; stop safely if a MongoDB package upgrade itself fails or times out.
+- Add a regression test for metadata timeout, successful patch upgrade, and package-upgrade failure.
+
 ## [1.10.6] - 2026-11-15
 
 ### Security

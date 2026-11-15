@@ -564,6 +564,55 @@ stage_build() {
   log_ok "New backend loads"
 }
 
+# Package metadata is optional for the app update. Bound network and lock waits
+# so an unreachable apt mirror cannot leave the updater stuck at step 3.
+update_mongodb_security_patches() {
+  local mongo_installed mongo_candidate status
+  if [[ "$NO_BACKUP" -ne 0 ]] || ! command -v mongod >/dev/null 2>&1 \
+      || ! dpkg-query -W mongodb-org-server >/dev/null 2>&1; then
+    log_warn "MongoDB package update skipped (no backup or no host mongodb-org-server package)"
+    return 0
+  fi
+
+  log_info "Refreshing package metadata (up to 120 seconds; repository progress follows)..."
+  if timeout --signal=TERM --kill-after=15s 120s \
+      apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=20 \
+      -o Acquire::https::Timeout=20 -o APT::Update::Error-Mode=any \
+      -o DPkg::Lock::Timeout=30 update; then
+    log_ok "Package metadata refreshed"
+  else
+    status=$?
+    log_warn "Package metadata failed or timed out (exit ${status}); MongoDB patch check skipped"
+    log_warn "Application update will continue. Check apt repositories and retry the MongoDB patch later."
+    return 0
+  fi
+
+  mongo_installed="$(dpkg-query -W -f='${Version}' mongodb-org-server)"
+  mongo_candidate="$(apt-cache policy mongodb-org-server | awk '/Candidate:/ { print $2; exit }')"
+  if [[ -z "$mongo_candidate" || "$mongo_candidate" == "(none)" ]]; then
+    log_warn "MongoDB package candidate unavailable; patch check skipped"
+  elif [[ "${mongo_candidate%%.*}" != "${mongo_installed%%.*}" ]]; then
+    log_warn "MongoDB candidate ${mongo_candidate} changes major version; patch upgrade skipped"
+  elif dpkg --compare-versions "$mongo_candidate" gt "$mongo_installed"; then
+    log_info "Upgrading MongoDB server ${mongo_installed} -> ${mongo_candidate} (up to 10 minutes)..."
+    if ! timeout --signal=TERM --kill-after=30s 600s \
+        apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=20 \
+        -o Acquire::https::Timeout=20 -o DPkg::Lock::Timeout=60 \
+        install -y --only-upgrade mongodb-org-server; then
+      log_err "MongoDB security update failed or timed out; application files were not changed"
+      log_dim "Check: sudo dpkg --configure -a && sudo apt-get -f install"
+      return 1
+    fi
+    systemctl restart mongod
+    wait_for_mongodb "MongoDB after security update" || {
+      log_err "MongoDB did not restart after security update"
+      return 1
+    }
+  else
+    log_ok "MongoDB server is at the newest package in its configured repository (${mongo_installed})"
+  fi
+}
+
 # Restore the code snapshot of a backup dir (DB and runtime data are left as they are).
 restore_code_snapshot() {
   local dir="$1"
@@ -802,24 +851,7 @@ apply_update() {
   fi
 
   ui_step "MongoDB security patches"
-  if [[ "$NO_BACKUP" -eq 0 ]] && command -v mongod >/dev/null 2>&1 && dpkg-query -W mongodb-org-server >/dev/null 2>&1; then
-    # Do not cross MongoDB major versions during an application update.
-    apt-get update -qq || { log_err "Cannot refresh MongoDB package metadata"; exit 1; }
-    mongo_installed="$(dpkg-query -W -f='${Version}' mongodb-org-server)"
-    mongo_candidate="$(apt-cache policy mongodb-org-server | awk '/Candidate:/ { print $2; exit }')"
-    if [[ "${mongo_candidate%%.*}" != "${mongo_installed%%.*}" ]]; then
-      log_warn "MongoDB candidate ${mongo_candidate} changes major version; patch upgrade skipped"
-    elif [[ -n "$mongo_candidate" && "$mongo_candidate" != "(none)" ]] && dpkg --compare-versions "$mongo_candidate" gt "$mongo_installed"; then
-      log_info "Upgrading MongoDB server ${mongo_installed} -> ${mongo_candidate}"
-      apt-get install -y --only-upgrade mongodb-org-server || { log_err "MongoDB security update failed"; exit 1; }
-      systemctl restart mongod
-      wait_for_mongodb "MongoDB after security update" || { log_err "MongoDB did not restart after security update"; exit 1; }
-    else
-      log_ok "MongoDB server is at the newest package in its configured repository (${mongo_installed})"
-    fi
-  else
-    log_warn "MongoDB package update skipped (no backup or no host mongodb-org-server package)"
-  fi
+  update_mongodb_security_patches || exit 1
 
   ui_step "Sync application files"
   log_info "Preserving .env, receipts, uploads, certificates, logs and backups…"
