@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.3] - 2026-11-15
+
+### Security
+- Build absolute guest, payment callback, and login links only from the configured public URL or explicitly allowed origins, preventing Host header poisoning.
+- Refuse to create absolute links in production when no public URL is configured.
+
 ## [1.10.2] - 2026-11-15
 
 ### Fixed

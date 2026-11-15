@@ -69,16 +69,19 @@ function buildAppPath(path) {
 
 async function buildAbsoluteUrl(req, path) {
   const current = requestOrigin(req);
-  if (process.env.FORCE_APP_URL !== 'true' && current) {
-    return `${current.replace(/\/$/, '')}${buildAppPath(path)}`;
-  }
   const base = await getConfiguredPublicUrl();
-  if (!base) {
-    return current
-      ? `${current.replace(/\/$/, '')}${buildAppPath(path)}`
-      : buildAppPath(path);
+  const allowed = new Set(
+    String(process.env.ALLOWED_ORIGINS || '').split(',').map((value) => normalizePublicUrl(value)).filter(Boolean),
+  );
+  if (base) allowed.add(base);
+  if (process.env.FORCE_APP_URL !== 'true' && current && allowed.has(current)) {
+    return `${current}${buildAppPath(path)}`;
   }
-  return `${base.replace(/\/$/, '')}${buildAppPath(path)}`;
+  if (base) return `${base}${buildAppPath(path)}`;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('APP_URL is required to generate absolute links in production');
+  }
+  return current ? `${current}${buildAppPath(path)}` : buildAppPath(path);
 }
 
 function shouldEnforceCanonicalHost() {
