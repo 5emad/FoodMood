@@ -105,7 +105,7 @@ app.use('/assets', express.static(path.join(publicDir, 'spa', 'assets'), {
   maxAge: staticCache,
   setHeaders: staticHeaders,
 }));
-app.get('/favicon.ico', (_req, res) => res.redirect(302, '/img/logo.svg'));
+app.get('/favicon.ico', (_req, res) => res.redirect(302, '/img/logo.png'));
 
 // Liveness probe — always 200 once the process accepts HTTP (DB readiness is separate).
 app.get('/healthz', (_req, res) => {

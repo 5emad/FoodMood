@@ -57,7 +57,7 @@ body.admin-body .sidebar.sidebar-nav-panel .sidebar-brand-icon {
   animation: none;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
 }
-body.admin-body .sidebar.sidebar-nav-panel .sidebar-brand-icon svg { display: block; width: 100%; height: 100%; }
+body.admin-body .sidebar.sidebar-nav-panel .sidebar-brand-icon .brand-logo { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 12px; background: #fff; }
 body.admin-body .sidebar.sidebar-nav-panel .sidebar-brand-text {
   font-weight: 800 !important;
   font-size: 1rem !important;

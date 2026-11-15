@@ -594,7 +594,7 @@ export default function UserDashboardPage({ guestMode = false, onLogout = null }
         <aside className="user-side-nav" aria-label="منوی پرتال کارکنان">
           <div className="user-side-nav-brand">
             <div className="user-side-nav-logo" aria-hidden="true">
-              <img src="/img/logo.svg" alt="" />
+              <img src="/img/logo.png" alt="" />
             </div>
             <div>
               <span className="user-side-nav-head">{orgName}</span>

@@ -801,6 +801,26 @@ apply_update() {
     ROLLBACK_ARMED=1
   fi
 
+  ui_step "MongoDB security patches"
+  if [[ "$NO_BACKUP" -eq 0 ]] && command -v mongod >/dev/null 2>&1 && dpkg-query -W mongodb-org-server >/dev/null 2>&1; then
+    # Do not cross MongoDB major versions during an application update.
+    apt-get update -qq || { log_err "Cannot refresh MongoDB package metadata"; exit 1; }
+    mongo_installed="$(dpkg-query -W -f='${Version}' mongodb-org-server)"
+    mongo_candidate="$(apt-cache policy mongodb-org-server | awk '/Candidate:/ { print $2; exit }')"
+    if [[ "${mongo_candidate%%.*}" != "${mongo_installed%%.*}" ]]; then
+      log_warn "MongoDB candidate ${mongo_candidate} changes major version; patch upgrade skipped"
+    elif [[ -n "$mongo_candidate" && "$mongo_candidate" != "(none)" ]] && dpkg --compare-versions "$mongo_candidate" gt "$mongo_installed"; then
+      log_info "Upgrading MongoDB server ${mongo_installed} -> ${mongo_candidate}"
+      apt-get install -y --only-upgrade mongodb-org-server || { log_err "MongoDB security update failed"; exit 1; }
+      systemctl restart mongod
+      wait_for_mongodb "MongoDB after security update" || { log_err "MongoDB did not restart after security update"; exit 1; }
+    else
+      log_ok "MongoDB server is at the newest package in its configured repository (${mongo_installed})"
+    fi
+  else
+    log_warn "MongoDB package update skipped (no backup or no host mongodb-org-server package)"
+  fi
+
   ui_step "Sync application files"
   log_info "Preserving .env, receipts, uploads, certificates, logs and backups…"
   mkdir -p "${INSTALL_DIR}/backend/public/uploads/foods" \

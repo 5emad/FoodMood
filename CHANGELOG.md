@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-11-15
+
+### Changed
+- Replaced the previous bowl icon across the app and favicon with the supplied serving-cloche mark, recolored for the navy interface.
+- Update script now checks the configured MongoDB repository for server security patches after its data backup and applies available patch updates.
+
+### Security
+- Updated Mongoose and affected backend and frontend dependencies; both npm audit reports now show zero known vulnerabilities.
+
 ## [1.10.0] - 2026-10-15
 
 ### Added
