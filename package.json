@@ -1,6 +1,6 @@
 {
   "name": "foodmood-backend",
-  "version": "1.10.3",
+  "version": "1.10.4",
   "description": "Backend (Express) — وابستگی‌های سرور؛ فرانت در frontend/",
   "main": "backend/server.js",
   "scripts": {
@@ -15,7 +15,8 @@
     "db:indexes": "node backend/scripts/ensure-indexes.js",
     "security:check": "node scripts/check-next-security.js && npm audit && cd frontend && npm audit",
     "postinstall": "node backend/scripts/sync-vendor.js",
-    "test:outage": "node backend/scripts/test-db-outage.js"
+    "test:outage": "node backend/scripts/test-db-outage.js",
+    "test:guest-access": "node --test backend/scripts/test-guest-access.js"
   },
   "keywords": [
     "food",

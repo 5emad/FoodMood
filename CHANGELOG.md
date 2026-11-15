@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-11-15
+
+### Fixed
+- Show a copyable, same-origin guest login link immediately after creation and generate its QR code in the browser.
+- Reuse a single magic-link login request during React StrictMode effect replay.
+- Accept Persian and Arabic digits in guest login CAPTCHA and retain the password when only the CAPTCHA is wrong.
+- Fall back to standard selection copying when the Clipboard API is unavailable or denied.
+
 ## [1.10.3] - 2026-11-15
 
 ### Security

@@ -1,8 +1,6 @@
 const crypto = require('crypto');
-const QRCode = require('qrcode');
 const Guest = require('../models/Guest');
 const { hashPassword, comparePassword } = require('../helpers/SecurityHelper');
-const { buildAbsoluteUrl } = require('../helpers/AppUrlHelper');
 const { issueCaptcha, verifyCaptcha } = require('../helpers/CaptchaHelper');
 const { writeSecurityLog } = require('./SecurityLogService');
 const { isGuestActive } = require('./GuestService');
@@ -91,7 +89,7 @@ async function accessInfo(req, guestId) {
     fullName: guest.fullName,
     hasPassword: !!guest.passwordHash,
     active: isGuestActive(guest),
-    loginUrl: await buildAbsoluteUrl(req, '/guest'),
+    loginUrl: '/guest',
     magic: magicStatus(guest),
     durations: MAGIC_DURATIONS_MIN,
   };
@@ -103,17 +101,18 @@ async function createMagicLink(req, guestId, minutes) {
   const guest = await loadGuestWithSecrets(guestId);
   if (!isGuestActive(guest)) throw httpError('مهمان غیرفعال یا منقضی است؛ ابتدا آن را فعال کنید', 409);
   const token = crypto.randomBytes(32).toString('base64url');
+  const linkPath = `/guest/${token}`;
   guest.magicTokenHash = sha256(token);
   guest.magicCreatedAt = new Date();
   guest.magicExpiresAt = new Date(Date.now() + duration * 60 * 1000);
   guest.magicUsedAt = null;
   await guest.save();
-  const link = await buildAbsoluteUrl(req, `/guest/${token}`);
-  const qrSvg = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', width: 240 });
   writeSecurityLog(req, 'guest_magic_link', { username: guest.guestCode }, 'لینک ورود مستقیم مهمان ساخته شد', {
     guestId: String(guest._id), minutes: duration, by: req.user?.username || '',
   });
-  return { ...(await accessInfo(req, guestId)), link, qrSvg };
+  // The browser turns this same-origin path into a shareable URL and QR code.
+  // Avoid trusting a request Host header or a stale configured public URL here.
+  return { ...(await accessInfo(req, guestId)), linkPath };
 }
 
 async function revokeMagicLink(req, guestId) {

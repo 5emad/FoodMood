@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { api } from '../../../api/client';
 import { useToast } from '../../ToastProvider';
 import { confirmAction } from '../../../hooks/useConfirm';
@@ -58,7 +59,21 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
 
   async function copy(text, label) {
     try {
-      await navigator.clipboard.writeText(text);
+      let copied = false;
+      if (navigator.clipboard?.writeText) {
+        copied = await navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+      }
+      if (!copied) {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('clipboard unavailable');
+      }
       toast(`${label} کپی شد`, 'success');
     } catch {
       toast('کپی ممکن نشد', 'error');
@@ -66,6 +81,7 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
   }
 
   function downloadQr() {
+    if (!fresh?.qrSvg) return;
     const blob = new Blob([fresh.qrSvg], { type: 'image/svg+xml' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -76,10 +92,16 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
 
   async function call(url, method, body) {
     setBusy(true);
-    const res = await api(url, { method, body: body ? JSON.stringify(body) : undefined });
-    setBusy(false);
-    if (!res.success) toast(res.message || 'عملیات ناموفق بود', 'error');
-    return res;
+    try {
+      const res = await api(url, { method, body: body ? JSON.stringify(body) : undefined });
+      if (!res.success) toast(res.message || 'عملیات ناموفق بود', 'error');
+      return res;
+    } catch (error) {
+      toast(error.message || 'خطا در اتصال به سرور', 'error');
+      return { success: false };
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function createLink() {
@@ -91,10 +113,14 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
     }))) return;
     const res = await call(`/api/admin/guests/${encodeURIComponent(guest._id)}/access/link`, 'POST', { minutes });
     if (!res.success) return;
+    const link = new URL(res.data.linkPath || res.data.link, window.location.origin).href;
     toast(res.message, 'success');
-    setFresh(res.data);
+    setFresh({ ...res.data, link, qrSvg: '' });
     setInfo(res.data);
     onChanged?.();
+    QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', width: 240 })
+      .then((qrSvg) => setFresh((current) => current?.link === link ? { ...current, qrSvg } : current))
+      .catch(() => {});
   }
 
   async function revokeLink() {
@@ -131,7 +157,8 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
   }
 
   const magic = info?.magic;
-  const freshValid = fresh && left > 0;
+  const freshValid = Boolean(fresh?.link);
+  const loginUrl = info ? new URL(info.loginUrl || '/guest', window.location.origin).href : '';
 
   return (
     <ModalPortal>
@@ -170,7 +197,7 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
                 {freshValid ? (
                   <>
                     <div className="guest-access-qr">
-                      <img src={svgDataUrl(fresh.qrSvg)} alt={`QR ورود ${guest.fullName}`} width={180} height={180} />
+                      {fresh.qrSvg && <img src={svgDataUrl(fresh.qrSvg)} alt={`QR ورود ${guest.fullName}`} width={180} height={180} />}
                       <div className="guest-access-code">
                         <span>اعتبار باقی‌مانده</span>
                         <strong dir="ltr">{`${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`}</strong>
@@ -179,8 +206,8 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
                     </div>
                     <div className="guest-access-link">
                       <input className="form-control" dir="ltr" readOnly value={fresh.link} onFocus={(e) => e.target.select()} />
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => copy(fresh.link, 'لینک')} title="کپی لینک"><i className="fas fa-copy" /></button>
-                      <button type="button" className="btn btn-outline btn-sm" onClick={downloadQr} title="دانلود QR"><i className="fas fa-download" /></button>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => copy(fresh.link, 'لینک')} title="کپی لینک"><i className="fas fa-copy" /> کپی لینک</button>
+                      {fresh.qrSvg && <button type="button" className="btn btn-outline btn-sm" onClick={downloadQr} title="دانلود QR"><i className="fas fa-download" /></button>}
                     </div>
                     <p className="guest-access-meta"><i className="fas fa-eye-slash" /> این لینک فقط همین حالا نمایش داده می‌شود و ذخیره نمی‌شود؛ برای نمایش دوباره باید لینک جدید بسازید.</p>
                   </>
@@ -210,8 +237,8 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
                     : <span className="badge badge-gray"><i className="fas fa-lock-open" /> رمز ندارد</span>}
                 </div>
                 <div className="guest-access-link">
-                  <input className="form-control" dir="ltr" readOnly value={info.loginUrl} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => copy(info.loginUrl, 'آدرس ورود')} title="کپی آدرس"><i className="fas fa-copy" /></button>
+                  <input className="form-control" dir="ltr" readOnly value={loginUrl} onFocus={(e) => e.target.select()} />
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => copy(loginUrl, 'آدرس ورود')} title="کپی آدرس"><i className="fas fa-copy" /></button>
                 </div>
                 <div className="guest-access-codeline">
                   <span>شناسه مهمان:</span>

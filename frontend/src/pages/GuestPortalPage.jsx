@@ -31,7 +31,7 @@ function getBootstrap() {
 export default function GuestPortalPage() {
   const { token } = useParams();
   const boot = useRef(getBootstrap()).current;
-  const consumed = useRef(false);
+  const magicRequest = useRef(null);
   const [mode, setMode] = useState('checking'); // checking | login | portal | link-error
   const [orgName, setOrgName] = useState(boot.settings?.organizationName || 'سامانه تغذیه');
   const [code, setCode] = useState('');
@@ -75,9 +75,15 @@ export default function GuestPortalPage() {
     let cancelled = false;
     (async () => {
       if (token) {
-        if (consumed.current) return; // لینک یک‌بارمصرف است؛ دوباره ارسال نشود
-        consumed.current = true;
-        const res = await api('/api/guest/magic', { method: 'POST', body: JSON.stringify({ token }) }).catch(() => null);
+        // Reuse the same request across StrictMode effect replay. A second POST
+        // would consume the single-use token and show a false invalid-link error.
+        if (magicRequest.current?.token !== token) {
+          magicRequest.current = {
+            token,
+            promise: api('/api/guest/magic', { method: 'POST', body: JSON.stringify({ token }) }).catch(() => null),
+          };
+        }
+        const res = await magicRequest.current.promise;
         if (cancelled) return;
         window.history.replaceState(null, '', '/guest');
         if (res?.success) {
@@ -114,7 +120,8 @@ export default function GuestPortalPage() {
       });
       if (!res.success) {
         setAlert({ type: 'error', text: res.message || 'ورود ناموفق بود' });
-        setPassword('');
+        if (res.code !== 'captcha') setPassword('');
+        setCaptcha('');
         setCaptchaVersion((v) => v + 1); // کد امنیتی یک‌بارمصرف است
         return;
       }
@@ -123,6 +130,7 @@ export default function GuestPortalPage() {
       enterPortal();
     } catch {
       setAlert({ type: 'error', text: 'خطا در اتصال' });
+      setCaptchaVersion((v) => v + 1);
     } finally {
       setBusy(false);
     }

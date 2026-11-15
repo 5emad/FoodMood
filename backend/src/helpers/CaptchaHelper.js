@@ -108,7 +108,12 @@ function issueCaptcha(req, key = 'captcha') {
 function verifyCaptcha(req, answerRaw, key = 'captcha') {
   const challenge = req.session?.[key];
   if (req.session) delete req.session[key];
-  const answer = typeof answerRaw === 'string' ? answerRaw.trim().replace(/\s+/g, '') : '';
+  const answer = typeof answerRaw === 'string'
+    ? answerRaw.trim().replace(/\s+/g, '').replace(/[۰-۹٠-٩]/g, (digit) => {
+      const persian = '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit);
+      return String(persian >= 0 ? persian : '٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
+    })
+    : '';
   if (!answer) return { ok: false, message: 'کد امنیتی را وارد کنید' };
   if (answer.length > MAX_ANSWER_LEN) return { ok: false, message: 'کد امنیتی نادرست است' };
   if (!challenge || !challenge.hash || Date.now() > Number(challenge.expiresAt || 0)) {
