@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.15] - 2026-11-16
+
+### Fixed
+- Require successful HTTPS, asset, and login checks before an update is marked complete; restore the previous Nginx site on rollback.
+- Probe the configured domain instead of the server IP after canonical redirects are enabled.
+- Restrict the destructive backup round-trip script to an explicitly authorized local `*_test` database.
+- Add an isolated HTTP smoke test for login CSP and admin API protection while MongoDB is unavailable.
+
 ## [1.10.14] - 2026-11-16
 
 ### Security

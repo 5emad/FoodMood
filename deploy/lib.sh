@@ -1024,16 +1024,27 @@ test_login_api() {
 
 verify_fonts_and_site() {
   local server_ip="$1"
-  local node_font https_login https_css
+  local node_font https_login https_css https_host app_url
+  app_url="$(grep '^APP_URL=' "${INSTALL_DIR}/.env" 2>/dev/null | cut -d= -f2- | tr -d '\r' || true)"
+  https_host="$(python3 - "$app_url" <<'PY'
+import sys
+from urllib.parse import urlsplit
+try:
+    print(urlsplit(sys.argv[1]).hostname or '')
+except ValueError:
+    print('')
+PY
+)"
+  https_host="${https_host:-$server_ip}"
   node_font="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:3000/vendor/vazirmatn/Vazirmatn-Regular.woff2 2>/dev/null || true)"
   [[ -z "$node_font" || "$node_font" == "000" ]] && node_font="000"
   # Do not use curl -f here: failed TLS still prints 000, and || echo 000 becomes 000000
-  https_login="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 "https://${server_ip}/login" 2>/dev/null || true)"
+  https_login="$(curl -sk --noproxy '*' --resolve "${https_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "https://${https_host}/login" 2>/dev/null || true)"
   [[ -z "$https_login" ]] && https_login="000"
-  https_css="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 "https://${server_ip}/css/enterprise-theme.css" 2>/dev/null || true)"
+  https_css="$(curl -sk --noproxy '*' --resolve "${https_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "https://${https_host}/css/enterprise-theme.css" 2>/dev/null || true)"
   [[ -z "$https_css" ]] && https_css="000"
   local https_theme
-  https_theme="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 "https://${server_ip}/css/theme-vars.css" 2>/dev/null || true)"
+  https_theme="$(curl -sk --noproxy '*' --resolve "${https_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "https://${https_host}/css/theme-vars.css" 2>/dev/null || true)"
   [[ -z "$https_theme" ]] && https_theme="000"
   echo "node_font=${node_font} https_login=${https_login} https_css=${https_css} https_theme=${https_theme}"
 }

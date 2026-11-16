@@ -513,7 +513,7 @@ PY
     return 1
   fi
 
-  redirect_location="$(curl -sI --max-time 10 --resolve "${server_ip}:80:127.0.0.1" "http://${server_ip}/login" 2>/dev/null \
+  redirect_location="$(curl -sI --noproxy '*' --max-time 10 --resolve "${server_ip}:80:127.0.0.1" "http://${server_ip}/login" 2>/dev/null \
     | tr -d '\r' | awk 'tolower($1)=="location:" {print $2; exit}')"
   if [[ "$redirect_location" != "${https_url}/login" ]]; then
     echo "HTTP redirect target is incorrect (expected ${https_url}/login, got ${redirect_location:-none})"
@@ -521,7 +521,7 @@ PY
   fi
 
   if [[ "$canonical_host" != "$server_ip" ]]; then
-    redirect_location="$(curl -skI --max-time 10 --resolve "${server_ip}:443:127.0.0.1" "https://${server_ip}/login" 2>/dev/null \
+    redirect_location="$(curl -skI --noproxy '*' --max-time 10 --resolve "${server_ip}:443:127.0.0.1" "https://${server_ip}/login" 2>/dev/null \
       | tr -d '\r' | awk 'tolower($1)=="location:" {print $2; exit}')"
     if [[ "$redirect_location" != "${https_url}/login" ]]; then
       echo "HTTPS IP redirect target is incorrect (expected ${https_url}/login, got ${redirect_location:-none})"
@@ -529,19 +529,19 @@ PY
     fi
   fi
 
-  css_code="$(curl -skf --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/enterprise-theme.css" 2>/dev/null || echo '000')"
+  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/enterprise-theme.css" 2>/dev/null || echo '000')"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS CSS check failed (${css_code})"
     return 1
   fi
 
-  css_code="$(curl -skf --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/vendor/fontawesome/css/all.min.css" 2>/dev/null || echo '000')"
+  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/vendor/fontawesome/css/all.min.css" 2>/dev/null || echo '000')"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS vendor CSS check failed (${css_code})"
     return 1
   fi
 
-  css_code="$(curl -skf --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/theme-vars.css" 2>/dev/null || echo '000')"
+  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/theme-vars.css" 2>/dev/null || echo '000')"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS theme-vars.css check failed (${css_code})"
     return 1

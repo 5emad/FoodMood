@@ -49,4 +49,19 @@ if verify_https_only_deployment 192.0.2.10 >/dev/null 2>&1; then
   exit 1
 fi
 
+source <(sed -n '/^verify_fonts_and_site() {/,/^}/p' "$root/deploy/lib.sh")
+REDIRECT_HOST=food.example.com
+: > "$tmp/curl-calls"
+curl() {
+  printf '%s\n' "$*" >> "$tmp/curl-calls"
+  printf '200'
+}
+site_checks="$(verify_fonts_and_site 192.0.2.10)"
+[[ "$site_checks" == *'https_login=200'* && "$site_checks" == *'https_css=200'* ]]
+grep -qF 'https://food.example.com/login' "$tmp/curl-calls"
+if grep -qF 'https://192.0.2.10/login' "$tmp/curl-calls"; then
+  echo 'Public site probe still uses the IP after domain activation' >&2
+  exit 1
+fi
+
 echo 'Nginx canonical host and redirect tests passed'

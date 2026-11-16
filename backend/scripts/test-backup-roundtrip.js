@@ -1,9 +1,11 @@
 /**
- * Round-trip smoke test for BackupService (export → wipe marker → restore)
- * Usage: node backend/scripts/test-backup-roundtrip.js
+ * Destructive round-trip smoke test for BackupService.
+ * Requires an explicit loopback URI for a dedicated *_test database.
+ * Usage: FOODMOOD_ALLOW_DESTRUCTIVE_TESTS=1 FOODMOOD_TEST_DB_URI=mongodb://127.0.0.1:27017/foodmood_test node backend/scripts/test-backup-roundtrip.js
  */
 require('dotenv').config();
 const mongoose = require('mongoose');
+const { isLoopbackMongoUri } = require('../src/config/database');
 const {
   createBackupBuffer,
   readBackupBuffer,
@@ -15,7 +17,18 @@ const Department = require('../src/models/Department');
 const FoodCategory = require('../src/models/FoodCategory');
 
 (async () => {
-  await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/foodmood');
+  if (process.env.FOODMOOD_ALLOW_DESTRUCTIVE_TESTS !== '1') {
+    console.log('SKIP: destructive backup restore requires FOODMOOD_ALLOW_DESTRUCTIVE_TESTS=1 and a dedicated test database');
+    return;
+  }
+  const testUri = process.env.FOODMOOD_TEST_DB_URI || '';
+  let testDbName = '';
+  try { testDbName = decodeURIComponent(new URL(testUri).pathname.slice(1)); } catch { /* rejected below */ }
+  if (!isLoopbackMongoUri(testUri)
+    || !/^[a-zA-Z0-9_-]+_test$/.test(testDbName)) {
+    throw new Error('Refusing destructive backup test: set FOODMOOD_ALLOW_DESTRUCTIVE_TESTS=1 and a loopback FOODMOOD_TEST_DB_URI ending in _test');
+  }
+  await mongoose.connect(testUri, { directConnection: true });
 
   const beforeUsers = await User.countDocuments();
   const beforeFoods = await Food.countDocuments();

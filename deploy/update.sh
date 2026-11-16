@@ -261,7 +261,7 @@ configure_tls_deployment() {
   sync_runtime_url_from_settings || true
 
   log_info "Repairing HTTPS / Nginx (SSL, theme colors, proxy)…"
-  repair_tls_deployment "$server_ip" "$INSTALL_DIR" "$APP_USER"
+  repair_tls_deployment "$server_ip" "$INSTALL_DIR" "$APP_USER" || return 1
 
   # The sudo target and every sourced file must be root-owned, not app-writable.
   cat > /etc/sudoers.d/foodmood-ssl <<EOF
@@ -290,8 +290,12 @@ EOF
   else
     log_warn "HTTPS verification had issues — retrying Nginx once"
     systemctl restart nginx 2>/dev/null || true
-    verify_https_only_deployment "$server_ip" && log_ok "HTTPS recovered after retry" \
-      || log_warn "HTTPS checks still failing — see journalctl -u nginx"
+    if verify_https_only_deployment "$server_ip"; then
+      log_ok "HTTPS recovered after retry"
+    else
+      log_err "HTTPS checks still failing — see journalctl -u nginx"
+      return 1
+    fi
   fi
 }
 
@@ -548,6 +552,7 @@ create_update_backup() {
   log_info "Snapshot of current code (for rollback)…"
   rsync -a "${PRESERVE_EXCLUDES[@]}" --exclude '/frontend/node_modules/' "${INSTALL_DIR}/" "${dir}/app/"
   [[ -f /etc/systemd/system/${SERVICE_NAME}.service ]] && cp -a "/etc/systemd/system/${SERVICE_NAME}.service" "${dir}/systemd.service"
+  [[ -f /etc/nginx/sites-available/food ]] && cp -a /etc/nginx/sites-available/food "${dir}/nginx.site"
   log_ok "Code snapshot ready"
 
   {
@@ -653,6 +658,10 @@ restore_code_snapshot() {
   if [[ -f "${dir}/systemd.service" ]]; then
     cp -a "${dir}/systemd.service" "/etc/systemd/system/${SERVICE_NAME}.service"
     systemctl daemon-reload
+  fi
+  if [[ -f "${dir}/nginx.site" ]]; then
+    cp -a "${dir}/nginx.site" /etc/nginx/sites-available/food
+    nginx -t >/dev/null 2>&1 && systemctl reload nginx 2>/dev/null || true
   fi
   chown -R "$APP_USER:$APP_USER" "$INSTALL_DIR"
   chmod 600 "${INSTALL_DIR}/.env"
@@ -964,7 +973,7 @@ apply_update() {
   log_ok "PDF runtime prepared"
 
   ui_step "HTTPS / Nginx"
-  configure_tls_deployment || log_warn "HTTPS / Nginx repair had issues — app update continues"
+  configure_tls_deployment || fail_update "HTTPS / Nginx configuration failed"
 
   ui_step "Restart & health checks"
   log_info "Restarting ${SERVICE_NAME}…"
@@ -1006,10 +1015,7 @@ apply_update() {
   log_ok "Installed version confirmed: v${installed_after}"
 
   verify_data_counts || fail_update "database record count verification failed"
-  # From here on the new version is live and data counts are verified.
-  ROLLBACK_ARMED=0
-  # Keep prior backups as well as this update's snapshot; retention is a
-  # separate operator decision and must not remove recovery points here.
+  # Keep rollback available until the public HTTPS and login probes pass.
 
   # Persist + show DB version + data counts (helps empty-DB diagnosis)
   if [[ -x "${INSTALL_DIR}/deploy/restore-data.sh" ]]; then
@@ -1030,15 +1036,14 @@ apply_update() {
   log_info "Fonts, HTTPS, login probe…"
   site_checks="$(verify_fonts_and_site "$server_ip")"
   log_dim "${site_checks}"
-
-  if source_nginx_tls_lib 2>/dev/null; then
-    if verify_https_only_deployment "$server_ip"; then
-      log_ok "HTTPS / port 443 / CSS checks passed"
-    else
-      log_warn "HTTPS verification had issues — restarting nginx once"
-      systemctl restart nginx 2>/dev/null || true
-    fi
+  if [[ "$site_checks" != *"node_font=200"* || "$site_checks" != *"https_login=200"* \
+      || "$site_checks" != *"https_css=200"* || "$site_checks" != *"https_theme=200"* ]]; then
+    fail_update "public site or required assets did not return HTTP 200"
   fi
+
+  source_nginx_tls_lib || fail_update "Nginx verification library is missing"
+  verify_https_only_deployment "$server_ip" || fail_update "HTTPS redirect or asset verification failed"
+  log_ok "HTTPS / port 443 / CSS checks passed"
 
   login_probe="$(test_login_api "$server_ip")"
   if [[ "${login_probe%%|*}" == "401" || "${login_probe%%|*}" == "400" ]]; then
@@ -1048,8 +1053,12 @@ apply_update() {
     run_diagnose "$server_ip"
     exit 1
   else
-    log_warn "Login probe: HTTP ${login_probe%%|*} — ${login_probe#*|}"
+    fail_update "Login probe failed: HTTP ${login_probe%%|*}"
   fi
+
+  ROLLBACK_ARMED=0
+  # Keep prior backups as well as this update's snapshot; retention is a
+  # separate operator decision and must not remove recovery points here.
 
   if test_pdf_browser; then
     log_ok "PDF browser executable by ${APP_USER}"
@@ -1065,7 +1074,9 @@ apply_update() {
     log_dim "Go back to v${old_version}: sudo bash ${INSTALL_DIR}/deploy/update.sh --rollback"
   fi
 
-  ui_success_card "$new_version" "$source_commit" "https://${server_ip}/login"
+  local public_url
+  public_url="$(grep '^APP_URL=' "${INSTALL_DIR}/.env" 2>/dev/null | cut -d= -f2- | tr -d '\r' || true)"
+  ui_success_card "$new_version" "$source_commit" "${public_url:-https://${server_ip}}/login"
 
   if [[ -n "${AUTO_SUPERADMIN_PASS:-}" ]]; then
     echo -e "  ${YELLOW}${BOLD}╔══════════════════════════════════════════════════════════╗${NC}"
