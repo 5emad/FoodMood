@@ -1408,7 +1408,7 @@ class AdminController {
     try {
       const { type: reportType, range, title } = await resolveReportRange(req.query);
       await assertReportsAccess(req.user, { weekId: req.query.weekId, range: reportType === 'month' ? range : undefined });
-      const report = await buildReport(range.start, range.end);
+      const report = await buildReport(range.start, range.end, { excludeActiveWeeks: reportType === 'month' });
       const { orders: _ordersOmit, ...reportSafe } = report;
 
       res.json({
@@ -1439,7 +1439,7 @@ class AdminController {
       await assertReportsAccess(req.user, { weekId: req.query.weekId, range: reportType === 'month' ? range : undefined });
       const isPersonnel2 = String(req.query.variant || '').toLowerCase() === 'personnel2';
       const [report, settings, reportNumber] = await Promise.all([
-        buildReport(range.start, range.end),
+        buildReport(range.start, range.end, { excludeActiveWeeks: reportType === 'month' }),
         getSettingsLean(),
         nextReportNumber(),
       ]);
@@ -1486,7 +1486,7 @@ class AdminController {
         weekId: req.query.weekId,
         range: (req.query.from && req.query.to) || (req.query.jalaliFrom && req.query.jalaliTo) ? range : undefined,
       });
-      const report = await buildReport(range.start, range.end, { mode: 'prep' });
+      const report = await buildReport(range.start, range.end, { mode: 'prep', excludeActiveWeeks: !req.query.weekId });
 
       res.json({
         success: true,
@@ -1523,7 +1523,7 @@ class AdminController {
         range: (req.query.from && req.query.to) || (req.query.jalaliFrom && req.query.jalaliTo) ? range : undefined,
       });
       const [report, settings, reportNumber] = await Promise.all([
-        buildReport(range.start, range.end, { mode: 'prep' }),
+        buildReport(range.start, range.end, { mode: 'prep', excludeActiveWeeks: !req.query.weekId }),
         getSettingsLean(),
         nextSupplierReportNumber(),
       ]);

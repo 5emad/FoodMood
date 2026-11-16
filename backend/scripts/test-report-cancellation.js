@@ -34,6 +34,7 @@ for (const isActive of [true, false]) {
     }));
     t.mock.method(Week, 'findById', () => query(week));
     t.mock.method(Week, 'findOne', () => query(week));
+    t.mock.method(Week, 'find', () => query(isActive ? [week] : []));
     t.mock.method(DailyMenu, 'find', () => query([{ _id: 'day' }]));
     t.mock.method(User, 'find', () => query([]));
     t.mock.method(LdapProfile, 'find', () => query([]));
@@ -53,7 +54,7 @@ for (const isActive of [true, false]) {
         ? [{ _id: '2026-08-22', count }]
         : [{ _id: { userId: 'user' }, totalPrice: count * 100, mealCount: count }];
     });
-    const { range } = await resolveReportRange(isActive ? {} : { weekId: 'week' });
+    const { range } = await resolveReportRange({ weekId: 'week' });
     async function check(expected) {
       for (const mode of ['full', 'prep', 'finance']) {
         const report = await buildReport(range.start, range.end, { mode });
@@ -65,7 +66,7 @@ for (const isActive of [true, false]) {
         if (mode !== 'prep') assert.equal(report.byUser.reduce((sum, row) => sum + row.total, 0), expected);
       }
       const months = await getAvailableReportMonths();
-      assert.equal(months.reduce((sum, month) => sum + month.count, 0), expected);
+      assert.equal(months.reduce((sum, month) => sum + month.count, 0), isActive ? 0 : expected);
       const totals = await sumOwnerTotalsInRange(range.start, range.end);
       assert.equal(totals.reduce((sum, row) => sum + row.mealCount, 0), expected);
     }

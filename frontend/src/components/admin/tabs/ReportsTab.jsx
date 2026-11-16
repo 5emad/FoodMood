@@ -8,8 +8,7 @@ import { adminTabPath } from '../../../lib/adminPaths';
 import { DailyStatsGrid, MonthlyReport, SupplierReportView, WeeklyPersonnelByFoodReport, WeeklyPersonnelReport } from '../reports/WeeklyReportViews';
 
 function weekSelectLabel(w) {
-  const prefix = w.isActive ? 'فعال - ' : '';
-  return `${prefix}${w.jalaliStart} تا ${w.jalaliEnd}`;
+  return `${w.jalaliStart} تا ${w.jalaliEnd}`;
 }
 
 export default function ReportsTab() {
@@ -55,15 +54,15 @@ export default function ReportsTab() {
   useEffect(() => {
     (async () => {
       const w = await api('/api/admin/weeks?noSync=true');
-      const weekList = w.success ? w.data : [];
+      const weekList = (w.success ? w.data : []).filter((week) => !week.isActive && week.status !== 'active');
       setWeeks(weekList);
-      if (weekList.length) setWeekId(weekList.find((x) => x.isActive)?._id || weekList[0]._id);
+      setWeekId((current) => weekList.some((week) => week._id === current) ? current : (weekList[0]?._id || ''));
       setLoading(false);
     })();
-  }, []);
+  }, [refreshVersion]);
 
   useEffect(() => {
-    if (loading || (subTab === 'monthly' && !monthVal)) return;
+    if (loading || (subTab === 'monthly' && !monthVal) || (subTab === 'weekly' && !weekId)) return;
     let cancelled = false;
     loadSeq.current += 1;
     setReport(null);
@@ -103,7 +102,7 @@ export default function ReportsTab() {
   }, [subTab, monthsLoaded, monthVal]);
 
   useEffect(() => {
-    if (!reportAllowed || loading) return;
+    if (!reportAllowed || loading || (subTab === 'weekly' && !weekId)) return;
     if (subTab === 'monthly' && !monthVal) {
       setReport(null);
       setReportLoading(false);
@@ -185,8 +184,8 @@ export default function ReportsTab() {
         <div id="reportsGateBanner" className="reports-gate-banner">
           <div className="reports-gate-icon"><i className="fas fa-lock" /></div>
           <div>
-            <div className="reports-gate-title">گزارش هفتهٔ فعال نیاز به تأیید سفارش‌ها دارد</div>
-            <div className="reports-gate-text" id="reportsGateText">{access.message || 'سفارش‌های در انتظار تأیید این هفته را در بخش سفارش‌ها تأیید کنید.'}</div>
+            <div className="reports-gate-title">گزارش در دسترس نیست</div>
+            <div className="reports-gate-text" id="reportsGateText">{access.message || 'گزارش هفته‌های غیرفعال نمایش داده می‌شود.'}</div>
           </div>
           <button type="button" className="btn btn-primary" onClick={() => navigate(adminTabPath('orders'))}>
             <i className="fas fa-clipboard-check" /> رفتن به سفارش‌ها
@@ -212,6 +211,7 @@ export default function ReportsTab() {
                     value={weekId}
                     onChange={(e) => setWeekId(e.target.value)}
                   >
+                    {!weeks.length && <option value="">هفتهٔ غیرفعالی وجود ندارد</option>}
                     {weeks.map((w) => <option key={w._id} value={w._id}>{weekSelectLabel(w)}</option>)}
                   </select>
                 )}

@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.8] - 2026-11-16
+
+### Fixed
+- Serve logo images before security middleware so the logo and favicon load on login and admin pages.
+- Show inactive weeks in report selection and deny active-week report requests, including direct API and PDF requests.
+- Exclude active-week dates and orders from monthly reports and their available-month list.
+
 ## [1.10.7] - 2026-11-15
 
 ### Fixed

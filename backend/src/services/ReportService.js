@@ -15,7 +15,6 @@ const {
   addDays,
   formatJalaliDate,
   formatJalaliMonth,
-  getPersianWeekRange,
   getPersianMonthRange,
   daysInJalaliMonth,
   getJalaliWeekTitle,
@@ -121,7 +120,7 @@ function pushFoodEntries(day, order) {
 /**
  * Resolves the report range/title from query params.
  * Shared by getReports and getReportPdf.
- * Default (no params): the ACTIVE week, falling back to the current Persian calendar week.
+ * Default (no params): the latest inactive week.
  */
 async function resolveReportRange(query) {
   const { type = 'week', weekId, from, to, jalaliFrom, jalaliTo } = query;
@@ -164,22 +163,17 @@ async function resolveReportRange(query) {
     };
   }
 
-  // Default: active week (falls back to calendar week when no week is active)
-  const activeWeek = await Week.findOne({ isActive: true }).lean();
-  if (activeWeek) {
+  const inactiveWeek = await Week.findOne({ isActive: false, status: 'inactive' }).sort({ startDate: -1 }).lean();
+  if (inactiveWeek) {
     return {
       type: 'week',
-      range: { start: activeWeek.startDate, end: endOfRange(activeWeek.endDate) },
-      title: activeWeek.name || getJalaliWeekTitle(activeWeek.startDate, activeWeek.endDate),
+      range: { start: inactiveWeek.startDate, end: endOfRange(inactiveWeek.endDate) },
+      title: inactiveWeek.name || getJalaliWeekTitle(inactiveWeek.startDate, inactiveWeek.endDate),
     };
   }
-
-  const range = getPersianWeekRange(new Date());
-  return {
-    type: 'week',
-    range: { start: range.start, end: endOfRange(range.end) },
-    title: getJalaliWeekTitle(range.start, range.end),
-  };
+  const error = new Error('هفتهٔ غیرفعالی برای گزارش وجود ندارد');
+  error.status = 404;
+  throw error;
 }
 
 function endOfRange(date) {
@@ -267,6 +261,14 @@ async function findOrdersInRange(rangeStart, rangeEnd, options = {}) {
  */
 async function buildReport(rangeStartInput, rangeEndInput, options = {}) {
   const mode = options.mode === 'prep' ? 'prep' : options.mode === 'finance' ? 'finance' : 'full';
+  const activeWeeks = options.excludeActiveWeeks
+    ? await Week.find({
+      $or: [{ isActive: true }, { status: 'active' }],
+      startDate: { $lte: rangeEndInput },
+      endDate: { $gte: rangeStartInput },
+    }).select('startDate endDate').lean()
+    : [];
+  const isInActiveWeek = (date) => activeWeeks.some((week) => date >= startOfDay(week.startDate) && date <= startOfDay(week.endDate));
 
   // Do not block report on finalize — interval job already handles this
   finalizeExpiredOrders().catch(() => {});
@@ -276,7 +278,7 @@ async function buildReport(rangeStartInput, rangeEndInput, options = {}) {
   const reportDates = [];
   if (rangeStart && rangeEnd && mode !== 'finance') {
     for (let cursor = new Date(rangeStart); cursor <= rangeEnd; cursor = addDays(cursor, 1)) {
-      reportDates.push({ date: new Date(cursor), jalaliDate: formatJalaliDate(cursor) });
+      if (!isInActiveWeek(cursor)) reportDates.push({ date: new Date(cursor), jalaliDate: formatJalaliDate(cursor) });
     }
   }
 
@@ -293,7 +295,7 @@ async function buildReport(rangeStartInput, rangeEndInput, options = {}) {
   const orders = candidateOrders.filter((order) => {
     if (!reportStatuses.includes(order.status)) return false;
     const reportDate = reportDateOfOrder(order);
-    return (!rangeStart || reportDate >= rangeStart) && (!rangeEnd || reportDate <= rangeEnd);
+    return (!rangeStart || reportDate >= rangeStart) && (!rangeEnd || reportDate <= rangeEnd) && !isInActiveWeek(reportDate);
   });
 
   const totals = orders.reduce((acc, order) => {
@@ -658,10 +660,13 @@ async function getAvailableReportMonths(statuses = CONFIRMED_REPORT_STATUSES) {
     },
   ]);
 
+  const activeWeeks = await Week.find({ $or: [{ isActive: true }, { status: 'active' }] })
+    .select('startDate endDate').lean();
   const monthMap = new Map();
   for (const row of rows) {
     if (!row._id) continue;
     const reportDate = new Date(`${row._id}T12:00:00+03:30`);
+    if (activeWeeks.some((week) => reportDate >= week.startDate && reportDate <= endOfRange(week.endDate))) continue;
     const { year, month } = getJalaliYearMonth(reportDate);
     if (!year || !month) continue;
     const item = jalaliMonthRangeValue(year, month);

@@ -180,15 +180,17 @@ document.querySelectorAll('.sidebar-link[data-tab]').forEach(link => {
 async function loadWeeks() {
   const data = await api('/api/admin/weeks?noSync=true');
   weeks = data.success ? data.data : [];
-  const options = weeks.map(w => `<option value="${w._id}">${esc(weekSelectLabel(w))}</option>`).join('');
+  const reportWeeks = weeks.filter(w => !w.isActive && w.status !== 'active');
+  const options = reportWeeks.length
+    ? reportWeeks.map(w => `<option value="${w._id}">${esc(weekSelectLabel(w))}</option>`).join('')
+    : '<option value="">هفتهٔ غیرفعالی وجود ندارد</option>';
   ['reportWeekSelect'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       const previousValue = el.value;
-      const activeWeek = weeks.find(w => w.isActive);
       el.innerHTML = options;
-      const previousStillExists = weeks.some(w => String(w._id) === String(previousValue));
-      el.value = previousStillExists ? previousValue : (activeWeek?._id || weeks[0]?._id || '');
+      const previousStillExists = reportWeeks.some(w => String(w._id) === String(previousValue));
+      el.value = previousStillExists ? previousValue : (reportWeeks[0]?._id || '');
     }
   });
 }

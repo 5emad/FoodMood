@@ -102,6 +102,10 @@ app.use('/js', express.static(path.join(publicDir, 'js'), {
   maxAge: staticCache,
   setHeaders: staticHeaders,
 }));
+app.use('/img', express.static(path.join(publicDir, 'img'), {
+  maxAge: staticCache,
+  setHeaders: staticHeaders,
+}));
 // Vite SPA bundles (must be before WAF — otherwise login is a blank white page)
 app.use('/assets', express.static(path.join(publicDir, 'spa', 'assets'), {
   maxAge: staticCache,
