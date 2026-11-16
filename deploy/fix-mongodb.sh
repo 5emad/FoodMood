@@ -33,8 +33,11 @@ if [[ ! -f "${INSTALL_DIR}/.env" ]]; then
   exit 1
 fi
 
-LIB="${INSTALL_DIR}/deploy/lib.sh"
-[[ -f "$LIB" ]] || LIB="$(cd "$(dirname "$0")" && pwd)/lib.sh"
+LIB="/usr/local/libexec/foodmood/lib.sh"
+if [[ ! -f "$LIB" ]]; then
+  echo "Root-owned deploy library is missing. Run the full update first." >&2
+  exit 1
+fi
 # shellcheck source=/dev/null
 source "$LIB"
 
@@ -50,7 +53,7 @@ log_info "Stopping foodmood..."
 systemctl stop "$SERVICE_NAME" 2>/dev/null || true
 
 log_info "Fixing MongoDB config, logs, socket..."
-repair_mongod_conf
+fix_mongod_conf
 fix_mongod_filesystem
 fix_mongod_socket
 stop_stray_mongod_processes

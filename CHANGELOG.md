@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.11] - 2026-11-16
+
+### Security
+- Require TLS for every non-loopback MongoDB connection, including multi-host seed lists, and use direct connections for plaintext loopback access.
+- Move the SSL sudo helper and sourced deployment libraries to a root-owned directory; remove the legacy app-writable sudo rule before an update can fail.
+- Refuse unauthenticated MongoDB recovery unless it is explicitly bound to loopback, restore its prior configuration on restart failure, and keep data directories private.
+- Check authentication, network listeners, transport encryption, storage encryption, and privileged helper permissions during post-install verification.
+- Avoid printing MongoDB credentials from the admin repair script.
+
 ## [1.10.10] - 2026-11-16
 
 ### Documentation

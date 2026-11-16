@@ -15,7 +15,7 @@ async function main() {
   const newPw = process.argv[3];
 
   await mongoose.connect(MONGO_URI);
-  console.log('✔ Connected to MongoDB:', MONGO_URI);
+  console.log('✔ Connected to MongoDB');
 
   // Inline schema to avoid circular deps with SecurityHelper
   const User = mongoose.model('User', new mongoose.Schema({

@@ -215,6 +215,10 @@ fix_mongod_socket() {
 repair_mongod_conf() {
   local conf="/etc/mongod.conf"
   [[ -f "$conf" ]] || return 1
+  if grep -Eq '^[[:space:]]*tls:' "$conf"; then
+    log_err "MongoDB config contains TLS settings; refusing to rewrite them during repair"
+    return 1
+  fi
   cp -a "$conf" "${conf}.bak.$(date +%s)" 2>/dev/null || true
   python3 - "$conf" <<'PY'
 import sys, re, time
@@ -272,15 +276,12 @@ fix_mongod_conf() {
   local conf="/etc/mongod.conf"
   [[ -f "$conf" ]] || return 0
   if ! mongod_conf_valid; then
-    log_warn "mongod.conf is invalid — rewriting..."
+    log_warn "mongod.conf is invalid — attempting a local-only repair..."
     repair_mongod_conf
     return 0
   fi
-  if ! grep -q 'unixDomainSocket' "$conf" 2>/dev/null \
-    || grep -qE 'unixDomainSocket:[[:space:]]*$' "$conf" 2>/dev/null \
-    || grep -A2 'unixDomainSocket' "$conf" 2>/dev/null | grep -q 'enabled: true'; then
-    repair_mongod_conf
-  fi
+  # Do not rewrite a valid configuration: doing so could silently remove TLS,
+  # authentication, or other security settings set by the server operator.
 }
 
 # Cap WiredTiger cache at 1.5GB so Node has RAM on 8GB hosts (idempotent, no full rewrite).
@@ -466,9 +467,15 @@ EOF
 }
 
 mongodb_strip_auth_and_restart() {
-  local conf="/etc/mongod.conf"
-  [[ -f "$conf" ]] || return 0
-  cp -a "$conf" "${conf}.bak.$(date +%s)"
+  local conf="/etc/mongod.conf" backup
+  [[ -f "$conf" ]] || return 1
+  if ! grep -Eq '^[[:space:]]*bindIp:[[:space:]]*127[.]0[.]0[.]1[[:space:]]*(#.*)?$' "$conf" \
+    || grep -Eq '^[[:space:]]*bindIpAll:[[:space:]]*true' "$conf"; then
+    log_err "Refusing to disable MongoDB authentication without an explicit 127.0.0.1-only binding"
+    return 1
+  fi
+  backup="${conf}.bak.$(date +%s)"
+  cp -a "$conf" "$backup"
   awk '
     /^security:/ { skip=1; next }
     skip && /^[^[:space:]#]/ { skip=0 }
@@ -476,8 +483,11 @@ mongodb_strip_auth_and_restart() {
     { print }
   ' "$conf" > "${conf}.tmp"
   mv "${conf}.tmp" "$conf"
-  systemctl restart mongod
-  wait_for_mongodb "MongoDB (no auth)" "" 30
+  if ! systemctl restart mongod || ! wait_for_mongodb "MongoDB (no auth)" "" 30; then
+    cp -a "$backup" "$conf" 2>/dev/null || true
+    systemctl restart mongod 2>/dev/null || true
+    return 1
+  fi
 }
 
 mongodb_enable_auth() {
@@ -503,7 +513,8 @@ fix_mongod_filesystem() {
     chown -R mongodb:mongodb /var/lib/mongodb /var/log/mongodb 2>/dev/null || true
     chown mongodb:mongodb /var/log/mongodb/mongod.log 2>/dev/null || true
   fi
-  chmod 755 /var/lib/mongodb /var/log/mongodb 2>/dev/null || true
+  chmod 700 /var/lib/mongodb 2>/dev/null || true
+  chmod 750 /var/log/mongodb 2>/dev/null || true
   chmod 640 /var/log/mongodb/mongod.log 2>/dev/null || true
   fix_mongod_socket
   if [[ -f /var/lib/mongodb/mongod.lock ]]; then

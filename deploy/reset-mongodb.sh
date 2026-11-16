@@ -32,6 +32,13 @@ MONGOD_CONF="/etc/mongod.conf"
 DATA_DIR="/var/lib/mongodb"
 LOG_DIR="/var/log/mongodb"
 
+if [[ ! -f "$MONGOD_CONF" ]] \
+  || ! grep -Eq '^[[:space:]]*bindIp:[[:space:]]*127[.]0[.]0[.]1[[:space:]]*(#.*)?$' "$MONGOD_CONF" \
+  || grep -Eq '^[[:space:]]*bindIpAll:[[:space:]]*true' "$MONGOD_CONF"; then
+  log_err "Reset refused: MongoDB must be explicitly bound only to 127.0.0.1 before authentication is removed."
+  exit 1
+fi
+
 log_warn "This will DELETE all MongoDB data on this server."
 log_info "Stopping FoodMood and MongoDB..."
 systemctl stop foodmood 2>/dev/null || true
@@ -52,6 +59,10 @@ if [[ -f "$MONGOD_CONF" ]]; then
 else
   log_warn "No ${MONGOD_CONF} found — skipping config reset."
 fi
+
+# A failed reset must not leave an unauthenticated mongod running.
+RESET_COMPLETE_SECURE=0
+trap 'if [[ "$RESET_COMPLETE_SECURE" -ne 1 ]]; then systemctl stop mongod 2>/dev/null || true; fi' EXIT
 
 log_info "Wiping MongoDB data in ${DATA_DIR} ..."
 mkdir -p "$DATA_DIR"
@@ -88,11 +99,16 @@ fi
 log_ok "MongoDB reset complete — empty database, no users, no auth."
 echo ""
 
-if [[ -f /opt/food/.env && -f /opt/food/deploy/lib.sh ]]; then
+if [[ -f /opt/food/.env && -f /usr/local/libexec/foodmood/lib.sh ]]; then
   log_info "Recreating MongoDB user from /opt/food/.env (no full reinstall)..."
   # shellcheck source=/dev/null
-  source /opt/food/deploy/lib.sh
+  source /usr/local/libexec/foodmood/lib.sh
   if repair_mongodb_from_env; then
+    if ! grep -Eq '^[[:space:]]*authorization:[[:space:]]*enabled' "$MONGOD_CONF"; then
+      log_err "MongoDB repair returned without enabling authentication"
+      exit 1
+    fi
+    RESET_COMPLETE_SECURE=1
     log_ok "MongoDB user restored from .env"
     systemctl restart foodmood 2>/dev/null || true
     echo ""
@@ -105,6 +121,7 @@ if [[ -f /opt/food/.env && -f /opt/food/deploy/lib.sh ]]; then
   log_warn "Could not auto-restore user — run install.sh or fix-mongodb.sh"
 fi
 
+log_warn "MongoDB will be stopped so it cannot run without authentication. Install will recreate its user."
 echo -e "${GREEN}Next step — fresh FoodMood install:${NC}"
 echo "  curl -fsSL https://raw.githubusercontent.com/5emad/FoodMood/main/deploy/install.sh | sudo bash"
 echo ""

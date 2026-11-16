@@ -13,7 +13,8 @@ const STAGING_CERT = path.join(STAGING_DIR, 'upload.crt');
 const STAGING_KEY = path.join(STAGING_DIR, 'upload.key');
 const CUSTOM_CERT = path.join(SSL_DIR, 'custom.crt');
 const CUSTOM_KEY = path.join(SSL_DIR, 'custom.key');
-const APPLY_SCRIPT = path.join(INSTALL_DIR, 'deploy', 'apply-custom-ssl.sh');
+// This helper and its sourced library are installed root-owned outside the app tree.
+const APPLY_SCRIPT = '/usr/local/libexec/foodmood/apply-custom-ssl.sh';
 const NGINX_CERT = '/etc/nginx/ssl/foodmood.crt';
 
 function ensureSslDir() {

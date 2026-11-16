@@ -11,6 +11,18 @@ const {
 
 let listenersAttached = false;
 
+function isLoopbackMongoUri(uri) {
+  if (typeof uri !== 'string' || !uri.startsWith('mongodb://')) return false;
+  try {
+    // URL rejects multi-host seed lists; a single loopback seed cannot redirect
+    // this plaintext connection when directConnection is enabled below.
+    const parsed = new URL(uri);
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function attachConnectionListeners() {
   if (listenersAttached) return;
   listenersAttached = true;
@@ -64,9 +76,9 @@ const connectDB = async () => {
 
   const usesSrv = mongoUri.startsWith('mongodb+srv://');
   const useTls = process.env.MONGODB_TLS === 'true' || usesSrv;
-  const isLocalMongo = /mongodb(?:\+srv)?:\/\/(?:[^/@]*@)?(?:127\.0\.0\.1|localhost)(?::|\/)/.test(mongoUri);
-  if (isProduction && !useTls && !isLocalMongo) {
-    throw new Error('MongoDB TLS must be enabled in production');
+  const isLocalMongo = isLoopbackMongoUri(mongoUri);
+  if (!useTls && !isLocalMongo) {
+    throw new Error('MongoDB TLS is required for non-loopback connections');
   }
 
   const requiresPassword = process.env.MONGODB_AUTH_MECHANISM !== 'MONGODB-X509';
@@ -86,6 +98,8 @@ const connectDB = async () => {
     retryReads: true,
     retryWrites: true,
   };
+
+  if (isLocalMongo && !useTls) options.directConnection = true;
 
   if (useTls) {
     options.tls = true;
@@ -132,3 +146,4 @@ const connectDB = async () => {
 };
 
 module.exports = connectDB;
+module.exports.isLoopbackMongoUri = isLoopbackMongoUri;

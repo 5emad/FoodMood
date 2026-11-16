@@ -257,6 +257,13 @@ mongodb_auth_enabled() {
   grep -qE 'authorization:[[:space:]]*enabled' /etc/mongod.conf 2>/dev/null
 }
 
+mongodb_loopback_only() {
+  local conf="/etc/mongod.conf"
+  [[ -f "$conf" ]] \
+    && grep -Eq '^[[:space:]]*bindIp:[[:space:]]*127[.]0[.]0[.]1[[:space:]]*(#.*)?$' "$conf" \
+    && ! grep -Eq '^[[:space:]]*bindIpAll:[[:space:]]*true' "$conf"
+}
+
 parse_mongo_uri_credentials() {
   local uri="$1"
   python3 - "$uri" <<'PY'
@@ -333,9 +340,15 @@ EOF
 }
 
 mongodb_strip_auth_and_restart() {
-  local conf="/etc/mongod.conf"
-  [[ -f "$conf" ]] || return 0
-  cp -a "$conf" "${conf}.bak.$(date +%s)"
+  local conf="/etc/mongod.conf" backup
+  [[ -f "$conf" ]] || return 1
+  if ! grep -Eq '^[[:space:]]*bindIp:[[:space:]]*127[.]0[.]0[.]1[[:space:]]*(#.*)?$' "$conf" \
+    || grep -Eq '^[[:space:]]*bindIpAll:[[:space:]]*true' "$conf"; then
+    log_err "Refusing to disable MongoDB authentication without an explicit 127.0.0.1-only binding"
+    return 1
+  fi
+  backup="${conf}.bak.$(date +%s)"
+  cp -a "$conf" "$backup"
   awk '
     /^security:/ { skip=1; next }
     skip && /^[^[:space:]#]/ { skip=0 }
@@ -343,8 +356,11 @@ mongodb_strip_auth_and_restart() {
     { print }
   ' "$conf" > "${conf}.tmp"
   mv "${conf}.tmp" "$conf"
-  systemctl restart mongod
-  wait_for_mongodb "MongoDB (no auth)" "" 30
+  if ! systemctl restart mongod || ! wait_for_mongodb "MongoDB (no auth)" "" 30; then
+    cp -a "$backup" "$conf" 2>/dev/null || true
+    systemctl restart mongod 2>/dev/null || true
+    return 1
+  fi
 }
 
 mongodb_disable_auth() {
@@ -859,6 +875,10 @@ deploy_application() {
 # ─── Step 9: MongoDB auth ─────────────────────────────────────
 setup_mongodb_auth() {
   step_begin "Configure MongoDB security"
+  if ! mongodb_loopback_only; then
+    log_err "MongoDB is not configured for 127.0.0.1-only access; refusing to continue"
+    exit 1
+  fi
   if ! ensure_mongod_running ""; then
     log_err "Cannot connect to MongoDB."
     exit 1
@@ -867,7 +887,9 @@ setup_mongodb_auth() {
   local auth_uri backup_env backup_uri backup_user backup_pass tmp_js
 
   auth_uri="$(mongo_auth_uri)"
-  if mongo_ping "$auth_uri"; then
+  if mongodb_auth_enabled && mongo_ping "$auth_uri"; then
+    chmod 700 /var/lib/mongodb
+    chmod 750 /var/log/mongodb
     log_ok "MongoDB user '${MONGO_USER}' authenticated."
     step_complete
     return
@@ -925,6 +947,9 @@ setup_mongodb_auth() {
     log_err "Run: curl -fsSL .../deploy/reset-mongodb.sh | sudo bash  then re-run install."
     exit 1
   fi
+
+  chmod 700 /var/lib/mongodb
+  chmod 750 /var/log/mongodb
 
   step_complete
 }
@@ -1071,9 +1096,15 @@ setup_systemd() {
   cp "${INSTALL_DIR}/deploy/foodmood.service" "/etc/systemd/system/${SERVICE_NAME}.service"
   chmod +x "${INSTALL_DIR}/deploy/"*.sh 2>/dev/null || true
 
-  # Allow foodapp to apply uploaded SSL certs without password.
+  # Never grant sudo for a script inside the app-writable install tree.
+  local ssl_helper_dir="/usr/local/libexec/foodmood"
+  rm -f /etc/sudoers.d/foodmood-ssl
+  install -d -o root -g root -m 755 "$ssl_helper_dir"
+  install -o root -g root -m 755 "${PROJECT_DIR}/deploy/apply-custom-ssl.sh" "${ssl_helper_dir}/apply-custom-ssl.sh"
+  install -o root -g root -m 644 "${PROJECT_DIR}/deploy/nginx-tls.sh" "${ssl_helper_dir}/nginx-tls.sh"
+  install -o root -g root -m 644 "${PROJECT_DIR}/deploy/lib.sh" "${ssl_helper_dir}/lib.sh"
   cat > /etc/sudoers.d/foodmood-ssl <<EOF
-${APP_USER} ALL=(root) NOPASSWD: ${INSTALL_DIR}/deploy/apply-custom-ssl.sh
+${APP_USER} ALL=(root) NOPASSWD: ${ssl_helper_dir}/apply-custom-ssl.sh "", ${ssl_helper_dir}/apply-custom-ssl.sh --verify-access
 EOF
   chmod 440 /etc/sudoers.d/foodmood-ssl
   visudo -cf /etc/sudoers.d/foodmood-ssl >/dev/null 2>&1 || {
@@ -1107,7 +1138,7 @@ EOF
 # ─── Step 13: Nginx + HTTPS (self-signed cert) ─────────────────
 source_nginx_tls_lib() {
   local candidate
-  for candidate in "${INSTALL_DIR}/deploy/nginx-tls.sh" "${PROJECT_DIR}/deploy/nginx-tls.sh"; do
+  for candidate in "/usr/local/libexec/foodmood/nginx-tls.sh" "${PROJECT_DIR}/deploy/nginx-tls.sh"; do
     if [[ -f "$candidate" ]]; then
       # shellcheck source=/dev/null
       source "$candidate"

@@ -171,13 +171,28 @@ require_root() {
 }
 
 load_lib() {
-  local lib="${1:-${INSTALL_DIR}/deploy/lib.sh}"
+  local lib="${1:-/usr/local/libexec/foodmood/lib.sh}" fetched=""
   if [[ ! -f "$lib" ]]; then
-    log_err "Missing ${lib}"
-    return 1
+    if [[ -n "${1:-}" ]]; then
+      log_err "Missing ${lib}"
+      return 1
+    fi
+    # Older installs have no root-owned helper yet. Fetch it into a root-only
+    # directory instead of sourcing the app-writable copy on the live host.
+    fetched="$(mktemp -d /tmp/foodmood-lib-XXXXXX)" || return 1
+    if ! git clone --quiet --depth 1 --branch "${TAG:-$BRANCH}" "$REPO_URL" "$fetched/source"; then
+      rm -rf "$fetched"
+      log_err "Could not fetch trusted deploy library"
+      return 1
+    fi
+    lib="$fetched/source/deploy/lib.sh"
   fi
   # shellcheck source=/dev/null
-  source "$lib"
+  if ! source "$lib"; then
+    if [[ -n "$fetched" ]]; then rm -rf "$fetched"; fi
+    return 1
+  fi
+  if [[ -n "$fetched" ]]; then rm -rf "$fetched"; fi
 }
 
 list_remote_tags() {
@@ -224,7 +239,7 @@ read_git_commit() {
 }
 
 source_nginx_tls_lib() {
-  local lib="${INSTALL_DIR}/deploy/nginx-tls.sh"
+  local lib="/usr/local/libexec/foodmood/nginx-tls.sh"
   if [[ ! -f "$lib" ]]; then
     log_err "Missing ${lib} — sync from GitHub first."
     return 1
@@ -236,14 +251,21 @@ source_nginx_tls_lib() {
 configure_tls_deployment() {
   local server_ip
   server_ip="$(detect_server_ip)"
+  local ssl_helper_dir="/usr/local/libexec/foodmood"
+  rm -f /etc/sudoers.d/foodmood-ssl
+  install -d -o root -g root -m 755 "$ssl_helper_dir"
+  install -o root -g root -m 755 "${CLONE_DIR}/deploy/apply-custom-ssl.sh" "${ssl_helper_dir}/apply-custom-ssl.sh"
+  install -o root -g root -m 644 "${CLONE_DIR}/deploy/nginx-tls.sh" "${ssl_helper_dir}/nginx-tls.sh"
+  install -o root -g root -m 644 "${CLONE_DIR}/deploy/lib.sh" "${ssl_helper_dir}/lib.sh"
   source_nginx_tls_lib || return 1
   sync_runtime_url_from_settings || true
 
   log_info "Repairing HTTPS / Nginx (SSL, theme colors, proxy)…"
   repair_tls_deployment "$server_ip" "$INSTALL_DIR" "$APP_USER"
 
+  # The sudo target and every sourced file must be root-owned, not app-writable.
   cat > /etc/sudoers.d/foodmood-ssl <<EOF
-${APP_USER} ALL=(root) NOPASSWD: ${INSTALL_DIR}/deploy/apply-custom-ssl.sh
+${APP_USER} ALL=(root) NOPASSWD: ${ssl_helper_dir}/apply-custom-ssl.sh "", ${ssl_helper_dir}/apply-custom-ssl.sh --verify-access
 EOF
   chmod 440 /etc/sudoers.d/foodmood-ssl
   if ! visudo -cf /etc/sudoers.d/foodmood-ssl >/dev/null 2>&1; then
@@ -251,7 +273,7 @@ EOF
     log_warn "Could not install SSL sudoers rule — panel upload may fail"
   else
     log_ok "SSL panel sudo access configured"
-    if sudo -u "$APP_USER" sudo -n "${INSTALL_DIR}/deploy/apply-custom-ssl.sh" --verify-access >/dev/null 2>&1; then
+    if sudo -u "$APP_USER" sudo -n "${ssl_helper_dir}/apply-custom-ssl.sh" --verify-access >/dev/null 2>&1; then
       log_ok "SSL sudo self-check passed for ${APP_USER}"
     else
       log_warn "SSL sudo self-check failed — re-run update or fix /etc/sudoers.d/foodmood-ssl"
@@ -826,6 +848,13 @@ apply_update() {
   if [[ ! -f "${INSTALL_DIR}/.env" ]]; then
     log_err ".env missing in ${INSTALL_DIR} — refusing to update."
     exit 1
+  fi
+
+  # Remove the legacy rule before staging or MongoDB patching: a failed update
+  # must not leave root execution of the app-writable SSL script available.
+  if grep -qF "${INSTALL_DIR}/deploy/apply-custom-ssl.sh" /etc/sudoers.d/foodmood-ssl 2>/dev/null; then
+    rm -f /etc/sudoers.d/foodmood-ssl
+    log_warn "Removed legacy app-writable SSL sudo access"
   fi
 
   server_ip="$(detect_server_ip)"

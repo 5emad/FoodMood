@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Apply uploaded SSL certificate and reload Nginx.
 # Panel: foodapp writes /tmp/foodmood-ssl-staging/upload.{crt,key} then:
-#   sudo -n /opt/food/deploy/apply-custom-ssl.sh
+#   sudo -n /usr/local/libexec/foodmood/apply-custom-ssl.sh
 set -euo pipefail
 
 INSTALL_DIR="/opt/food"
@@ -20,6 +20,15 @@ LEGACY_STAGING_KEY="${INSTALL_DIR}/certs/ssl/staging/upload.key"
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   echo "Run as root: sudo bash $0" >&2
   exit 1
+fi
+
+if [[ "${1:-}" == "--verify-access" && "$#" -eq 1 ]]; then
+  echo "SSL apply helper ready"
+  exit 0
+fi
+if [[ "$#" -ne 0 ]]; then
+  echo "Unexpected arguments" >&2
+  exit 2
 fi
 
 SOURCE_CERT="$CERT"
@@ -56,7 +65,7 @@ if ! openssl pkey -in "$SOURCE_KEY" -noout >/dev/null 2>&1; then
 fi
 
 # shellcheck source=/dev/null
-source "${INSTALL_DIR}/deploy/nginx-tls.sh"
+source "$(dirname "$(realpath "$0")")/nginx-tls.sh"
 
 if ! verify_cert_key_match "$SOURCE_CERT" "$SOURCE_KEY"; then
   echo "Certificate and private key do not match" >&2

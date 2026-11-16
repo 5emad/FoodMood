@@ -133,6 +133,89 @@ check_node_version() {
   fi
 }
 
+verify_mongodb_security() {
+  local conf="/etc/mongod.conf" listeners address mount_source
+  if [[ ! -f "$conf" ]]; then
+    log_fail "MongoDB config is missing"
+    return
+  fi
+  if grep -Eq '^[[:space:]]*authorization:[[:space:]]*enabled[[:space:]]*(#.*)?$' "$conf" \
+    && ! grep -Eq '^[[:space:]]*authorization:[[:space:]]*disabled' "$conf"; then
+    log_pass "MongoDB authorization is enabled"
+  else
+    log_fail "MongoDB authorization is not enabled"
+  fi
+  if grep -Eq '^[[:space:]]*bindIp:[[:space:]]*127[.]0[.]0[.]1[[:space:]]*(#.*)?$' "$conf" \
+    && ! grep -Eq '^[[:space:]]*bindIpAll:[[:space:]]*true' "$conf"; then
+    log_pass "MongoDB is configured for loopback only"
+  else
+    log_fail "MongoDB bindIp must be 127.0.0.1 only"
+  fi
+  if command -v ss >/dev/null 2>&1; then
+    listeners="$(ss -ltnH 2>/dev/null | awk '$4 ~ /:27017$/ {print $4}')"
+    if [[ -z "$listeners" ]]; then
+      log_fail "MongoDB is not listening on TCP port 27017"
+    else
+      while IFS= read -r address; do
+        case "$address" in
+          127.0.0.1:27017|\[::1\]:27017) log_pass "MongoDB listener is local: ${address}" ;;
+          *) log_fail "MongoDB listener is exposed: ${address}" ;;
+        esac
+      done <<< "$listeners"
+    fi
+  else
+    log_warn "ss is unavailable; listener address could not be checked"
+  fi
+  if [[ -d /var/lib/mongodb ]]; then
+    local data_mode
+    data_mode="$(stat -c '%a' /var/lib/mongodb 2>/dev/null || echo '?')"
+    if [[ "$data_mode" == "700" ]]; then
+      log_pass "MongoDB data directory is private (700)"
+    else
+      log_warn "MongoDB data directory mode is ${data_mode}; recommended 700"
+    fi
+  fi
+  if grep -Eq '^[[:space:]]*mode:[[:space:]]*requireTLS' "$conf" \
+    && grep -q '^MONGODB_TLS=true' "${INSTALL_DIR}/.env" 2>/dev/null; then
+    log_pass "MongoDB transport requires TLS"
+  else
+    log_warn "MongoDB transport TLS is not enabled; same-host loopback traffic is plaintext"
+  fi
+  if grep -Eq '^[[:space:]]*enableEncryption:[[:space:]]*true' "$conf"; then
+    log_pass "MongoDB native encryption at rest is configured"
+  elif command -v findmnt >/dev/null 2>&1 && command -v lsblk >/dev/null 2>&1; then
+    mount_source="$(findmnt -no SOURCE -T /var/lib/mongodb 2>/dev/null || true)"
+    if [[ -n "$mount_source" ]] && lsblk -s -no TYPE "$mount_source" 2>/dev/null | grep -q '^crypt$'; then
+      log_pass "MongoDB data is on a crypt block device"
+    else
+      log_warn "Encryption at rest could not be verified; check LUKS or your storage provider"
+    fi
+  else
+    log_warn "Encryption at rest could not be verified on this host"
+  fi
+}
+
+verify_privileged_helper() {
+  local helper_dir="/usr/local/libexec/foodmood" file owner mode
+  for file in "$helper_dir" "$helper_dir/apply-custom-ssl.sh" "$helper_dir/nginx-tls.sh" "$helper_dir/lib.sh"; do
+    if [[ ! -e "$file" ]]; then
+      log_fail "Privileged SSL helper is missing: ${file}"
+      continue
+    fi
+    owner="$(stat -c '%U:%G' "$file" 2>/dev/null || echo '?')"
+    mode="$(stat -c '%a' "$file" 2>/dev/null || echo '?')"
+    if [[ "$owner" == "root:root" && "$mode" =~ ^[0-7]{3,4}$ ]] \
+      && (( (8#$mode & 18) == 0 )); then
+      log_pass "Privileged SSL helper is root-owned: ${file}"
+    else
+      log_fail "Privileged SSL helper has unsafe ownership or mode: ${file} (${owner}, ${mode})"
+    fi
+  done
+  if grep -qF "${INSTALL_DIR}/deploy/apply-custom-ssl.sh" /etc/sudoers.d/foodmood-ssl 2>/dev/null; then
+    log_fail "Sudoers still permits the app-writable SSL script"
+  fi
+}
+
 main() {
   echo ""
   echo -e "${BOLD}FoodMood — post-install verification${NC}"
@@ -191,6 +274,8 @@ main() {
   log_info "Checking services..."
   check_service "$SERVICE_NAME"
   check_service mongod
+  verify_mongodb_security
+  verify_privileged_helper
 
   log_info "Checking runtime..."
   check_node_version
