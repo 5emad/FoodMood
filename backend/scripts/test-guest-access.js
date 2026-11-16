@@ -20,6 +20,11 @@ const guest = {
 
 mock.method(Guest, 'findById', () => ({ select: async () => guest }));
 mock.method(Guest, 'findOne', () => ({ select: async () => guest }));
+mock.method(Guest, 'findOneAndUpdate', async (filter, update) => {
+  if (guest.magicTokenHash !== filter.magicTokenHash || guest.magicUsedAt || guest.magicExpiresAt <= filter.magicExpiresAt.$gt) return null;
+  Object.assign(guest, update.$set);
+  return guest;
+});
 mock.method(Guest, 'updateOne', async (_query, update) => {
   Object.assign(guest, update.$set || {});
   guest.linkVersion += update.$inc?.linkVersion || 0;
@@ -60,12 +65,21 @@ test('password login accepts Persian guest code and captcha digits', async () =>
 
 test('magic link is a same-origin path and only its hash is stored', async () => {
   const req = request();
+  const before = Date.now();
   const result = await access.createMagicLink(req, id, 30);
   assert.match(result.linkPath, /^\/guest\/[A-Za-z0-9_-]{43}$/);
   assert.equal(result.loginUrl, '/guest');
+  assert.equal(result.magic.active, true);
+  assert.ok(new Date(result.magic.expiresAt).getTime() >= before + 30 * 60_000);
+  assert.ok(new Date(result.magic.expiresAt).getTime() <= Date.now() + 30 * 60_000);
   const token = result.linkPath.split('/').at(-1);
   assert.equal(guest.magicTokenHash, crypto.createHash('sha256').update(token).digest('hex'));
   assert.equal(JSON.stringify(result).includes(guest.magicTokenHash), false);
+  const loginReq = request();
+  const loggedIn = await access.loginWithMagicLink(loginReq, token);
+  assert.equal(loggedIn.guestCode, guest.guestCode);
+  assert.equal(loginReq.session.guestAuth.guestId, id);
+  await assert.rejects(access.loginWithMagicLink(request(), token), { status: 410 });
 });
 
 test('guest password API rejects non-string input instead of coercing query objects', async () => {

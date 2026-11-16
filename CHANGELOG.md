@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.9] - 2026-11-16
+
+### Fixed
+- Keep the guest access dialog open while refreshing the guest list, so newly created login links and QR codes remain visible and copyable.
+- Prevent duplicate captcha requests during React effect replay, avoiding mismatched guest login challenges.
+- Show a clear error if QR generation fails and keep QR downloads available until the browser starts them.
+
 ## [1.10.8] - 2026-11-16
 
 ### Fixed

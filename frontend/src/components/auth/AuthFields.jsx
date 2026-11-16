@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function Field({ label, htmlFor, error, hint, children }) {
   return (
@@ -46,23 +46,30 @@ export function PasswordInput({ id, invalid, ...props }) {
 export function Captcha({ value, onChange, version, error, endpoint = '/api/auth/captcha' }) {
   const [image, setImage] = useState('');
   const [loading, setLoading] = useState(false);
+  const inFlight = useRef(null);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(endpoint, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { Accept: 'application/json' },
-      });
-      const body = await res.json().catch(() => null);
-      setImage(body?.success && body.data?.image ? body.data.image : '');
-    } catch {
-      setImage('');
-    } finally {
-      setLoading(false);
-      onChange('');
-    }
+  const reload = useCallback(() => {
+    if (inFlight.current) return inFlight.current;
+    const request = (async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(endpoint, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        });
+        const body = await res.json().catch(() => null);
+        setImage(body?.success && body.data?.image ? body.data.image : '');
+      } catch {
+        setImage('');
+      } finally {
+        setLoading(false);
+        onChange('');
+      }
+    })();
+    inFlight.current = request;
+    request.finally(() => { if (inFlight.current === request) inFlight.current = null; });
+    return request;
   }, [onChange, endpoint]);
 
   useEffect(() => {

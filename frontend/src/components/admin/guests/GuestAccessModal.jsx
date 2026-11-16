@@ -87,7 +87,7 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
     a.href = URL.createObjectURL(blob);
     a.download = `guest-${info.guestCode}-login-qr.svg`;
     a.click();
-    URL.revokeObjectURL(a.href);
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   async function call(url, method, body) {
@@ -118,9 +118,12 @@ export default function GuestAccessModal({ guest, onClose, onChanged }) {
     setFresh({ ...res.data, link, qrSvg: '' });
     setInfo(res.data);
     onChanged?.();
-    QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', width: 240 })
-      .then((qrSvg) => setFresh((current) => current?.link === link ? { ...current, qrSvg } : current))
-      .catch(() => {});
+    try {
+      const qrSvg = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', width: 240 });
+      setFresh((current) => current?.link === link ? { ...current, qrSvg } : current);
+    } catch {
+      toast('لینک ساخته شد، اما ساخت QR ناموفق بود. لینک را کپی کنید.', 'error');
+    }
   }
 
   async function revokeLink() {

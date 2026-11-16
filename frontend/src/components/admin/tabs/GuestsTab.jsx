@@ -31,7 +31,6 @@ export default function GuestsTab() {
   useJalaliDatepicker(showForm && form.guestType === 'temporary');
 
   async function load() {
-    setLoading(true);
     const data = await api('/api/admin/guests');
     setGuests(data.success ? data.data : []);
     setLoading(false);
