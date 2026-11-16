@@ -4,6 +4,8 @@ const fs = require('fs');
 const SPA_INDEX = path.join(__dirname, '../../public/spa/index.html');
 
 const SPA_ROUTE_RE = /^\/(?:login|register|complete-profile|foods|guest(?:\/|$)|user(?:\/|$)|admin(?:\/|$))(?:.*)?$/;
+// The built SPA loads scripts from same-origin files; inline JavaScript is not needed.
+const SPA_CSP = "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:";
 
 function spaIndexExists() {
   try {
@@ -84,6 +86,7 @@ async function spaMiddleware(req, res, next) {
     };
 
     res.set('Content-Type', 'text/html');
+    res.set('Content-Security-Policy', SPA_CSP);
     // HTML اپ کش نشود تا بعد از هر build نسخه جدید (asset با هش جدید) فوراً بارگذاری شود
     res.set('Cache-Control', 'no-cache, must-revalidate');
     return res.send(injectSpaHtml(rawHtml, bootstrapData, orgName));
@@ -92,6 +95,7 @@ async function spaMiddleware(req, res, next) {
       const rawHtml = fs.readFileSync(SPA_INDEX, 'utf-8');
       const version = getVersionViewModel();
       res.set('Content-Type', 'text/html');
+      res.set('Content-Security-Policy', SPA_CSP);
       return res.send(injectSpaHtml(rawHtml, { settings: {}, capabilities: {}, version }, 'سامانه تغذیه'));
     } catch {
       return res.sendFile(SPA_INDEX);

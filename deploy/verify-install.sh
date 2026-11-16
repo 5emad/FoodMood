@@ -216,6 +216,50 @@ verify_privileged_helper() {
   fi
 }
 
+verify_network_exposure() {
+  local addresses address ufw_details
+  if ! command -v ss >/dev/null 2>&1; then
+    log_warn "ss is unavailable; TCP listener audit could not run"
+    return
+  fi
+  addresses="$(ss -ltnH 2>/dev/null | awk '{print $4}' | sort -u)"
+  while IFS= read -r address; do
+    [[ -n "$address" ]] || continue
+    case "$address" in
+      127.0.0.1:3000|\[::1\]:3000) log_pass "Application port is local: ${address}" ;;
+      *:3000) log_fail "Application port 3000 is publicly bound: ${address}" ;;
+      127.0.0.1:27017|\[::1\]:27017) : ;;
+      *:27017) log_fail "MongoDB port 27017 is publicly bound: ${address}" ;;
+      127.*|\[::1\]:*|\[::ffff:127.*) : ;;
+      *:80|*:443|*:22) log_pass "Expected public TCP listener: ${address}" ;;
+      *) log_warn "Review other TCP listener and firewall rule: ${address}" ;;
+    esac
+  done <<< "$addresses"
+  addresses="$(ss -lunH 2>/dev/null | awk '{print $4}' | sort -u)"
+  while IFS= read -r address; do
+    [[ -n "$address" ]] || continue
+    case "$address" in
+      127.*|\[::1\]:*) : ;;
+      *) log_warn "Review public UDP listener and firewall rule: ${address}" ;;
+    esac
+  done <<< "$addresses"
+  if command -v ufw >/dev/null 2>&1; then
+    ufw_details="$(ufw status verbose 2>/dev/null || true)"
+    if grep -q '^Status: active' <<< "$ufw_details"; then
+      log_pass "UFW firewall is active"
+      if grep -Eq '^Default: deny \(incoming\)' <<< "$ufw_details"; then
+        log_pass "UFW denies unsolicited incoming traffic by default"
+      else
+        log_warn "UFW default incoming policy is not verified as deny"
+      fi
+    else
+      log_warn "UFW firewall is inactive; verify the host or cloud firewall"
+    fi
+  else
+    log_warn "UFW is unavailable; verify the host or cloud firewall"
+  fi
+}
+
 main() {
   echo ""
   echo -e "${BOLD}FoodMood — post-install verification${NC}"
@@ -276,6 +320,7 @@ main() {
   check_service mongod
   verify_mongodb_security
   verify_privileged_helper
+  verify_network_exposure
 
   log_info "Checking runtime..."
   check_node_version

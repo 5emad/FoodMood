@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.13] - 2026-11-16
+
+### Security
+- Bind the Node API to loopback by default and reject public bind addresses in production.
+- Escape the legacy login/admin base URL HTML attribute and restrict inline JavaScript on SPA pages with a stronger CSP.
+- Add systemd kernel/device/capability restrictions and audit listening ports plus UFW state during install verification.
+
 ## [1.10.12] - 2026-11-16
 
 ### Fixed

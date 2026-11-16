@@ -3,6 +3,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
+const ejs = require('ejs');
+
+test('legacy login metadata escapes attacker-controlled URL attributes', () => {
+  const template = fs.readFileSync(path.join(__dirname, '..', 'views', 'partials', 'app-base-meta.ejs'), 'utf8');
+  const payload = 'https://example.test/" onmouseover="alert(1)';
+  const html = ejs.render(template, { clientBaseUrl: payload });
+  assert.doesNotMatch(html, /content="https:\/\/example\.test\/" onmouseover=/);
+  assert.match(html, /&#34; onmouseover=&#34;/);
+});
 
 test('legacy user table treats LDAP identifiers as data and dispatches actions safely', async () => {
   const file = path.join(__dirname, '..', 'public', 'js', 'admin-dashboard.js');

@@ -30,6 +30,14 @@ LogsDirectoryMode=0750
 
 # Hardening
 NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
 PrivateTmp=false
 ProtectSystem=strict
 ProtectHome=true

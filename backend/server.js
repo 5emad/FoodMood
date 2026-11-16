@@ -60,6 +60,11 @@ const ensureDbMiddleware = require('./src/middleware/ensureDbMiddleware');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
+// Nginx is the public entry point; never expose the Node API directly.
+const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
+if (process.env.NODE_ENV === 'production' && !['127.0.0.1', '::1', 'localhost'].includes(BIND_HOST)) {
+  throw new Error('Production BIND_HOST must be loopback');
+}
 const SESSION_SECRET = process.env.SESSION_SECRET;
 const trustTls = process.env.TRUST_TLS === 'true'
   || /^https:\/\//i.test(process.env.APP_URL || '');
@@ -523,7 +528,7 @@ async function bootstrap() {
     scheduleDbReconnect();
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, BIND_HOST, () => {
     console.log(`سرور در حال اجرا است: http://localhost:${PORT}`);
     recordLifecycleEvent('server_start', msgServerStart(PORT), {
       level: 'info',
