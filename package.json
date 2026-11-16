@@ -1,6 +1,6 @@
 {
   "name": "foodmood-backend",
-  "version": "1.10.11",
+  "version": "1.10.12",
   "description": "Backend (Express) — وابستگی‌های سرور؛ فرانت در frontend/",
   "main": "backend/server.js",
   "scripts": {
@@ -18,7 +18,8 @@
     "test:outage": "node backend/scripts/test-db-outage.js",
     "test:guest-access": "node --test backend/scripts/test-guest-access.js",
     "test:injection-guards": "node --test backend/scripts/test-injection-guards.js backend/scripts/test-legacy-users-xss.js",
-    "test:update-mongo-stage": "bash deploy/tests/test-update-mongo-patches.sh"
+    "test:update-mongo-stage": "bash deploy/tests/test-update-mongo-patches.sh",
+    "test:update-data-safety": "bash deploy/tests/test-update-data-safety.sh"
   },
   "keywords": [
     "food",

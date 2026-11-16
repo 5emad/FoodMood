@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.12] - 2026-11-16
+
+### Fixed
+- Stop the application before taking a database backup and restart it if backup creation fails.
+- Refuse updates without a verified backup or readable pre-update counts; fail the update when post-update counts fall or cannot be read.
+- Skip automatic database recovery and Docker migration during normal updates so older data cannot overwrite the current database.
+- Preserve all existing backups when disk space is low and after a successful update.
+
 ## [1.10.11] - 2026-11-16
 
 ### Security

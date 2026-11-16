@@ -486,14 +486,9 @@ check_backup_space() {
   need_kb=$(( app_kb + data_kb + 512 * 1024 ))
   free_kb="$(df -Pk "$BACKUP_ROOT" | awk 'NR==2 {print $4}')"
   if [[ "$free_kb" =~ ^[0-9]+$ ]] && (( free_kb < need_kb )); then
-    log_warn "Low disk space for backup — pruning older backups…"
-    KEEP_BACKUPS=2 KEEP_CODE_SNAPSHOTS=1 prune_backups
-    free_kb="$(df -Pk "$BACKUP_ROOT" | awk 'NR==2 {print $4}')"
-    if [[ "$free_kb" =~ ^[0-9]+$ ]] && (( free_kb < need_kb )); then
-      log_err "Not enough disk space for a safe backup: need ~$((need_kb / 1024)) MB, free $((free_kb / 1024)) MB in ${BACKUP_ROOT}"
-      log_dim "Free some space and run the update again (the live site was not changed)."
-      return 1
-    fi
+    log_err "Not enough disk space for a safe backup: need ~$((need_kb / 1024)) MB, free $((free_kb / 1024)) MB in ${BACKUP_ROOT}"
+    log_dim "Free some space and run the update again; existing backups were not deleted."
+    return 1
   fi
   return 0
 }
@@ -514,11 +509,20 @@ create_update_backup() {
   chmod 700 "$dir"
 
   PRE_COUNTS="$(snapshot_counts)"
+  local collection count
+  for collection in "${COUNT_COLLECTIONS[@]}"; do
+    count="$(count_of "$PRE_COUNTS" "$collection")"
+    if [[ ! "$count" =~ ^[0-9]+$ ]]; then
+      log_err "Cannot verify pre-update count for ${collection}; refusing to update"
+      rm -rf "$dir"
+      return 1
+    fi
+  done
 
   log_info "MongoDB dump…"
   if ! ensure_mongo_tools; then
     log_err "mongodump/mongorestore unavailable — refusing to update without a database backup"
-    log_dim "Install mongodb-database-tools, or re-run with --no-backup (not recommended)."
+    log_dim "Install mongodb-database-tools and retry."
     rm -rf "$dir"
     return 1
   fi
@@ -663,6 +667,7 @@ restore_code_snapshot() {
 
 # Set once the backup exists and files are about to change; cleared when the new version is healthy.
 ROLLBACK_ARMED=0
+SERVICE_STOPPED_FOR_BACKUP=0
 
 fail_update() {
   log_err "Update failed: $1"
@@ -678,9 +683,14 @@ on_exit() {
     ROLLBACK_ARMED=0
     log_err "Update did not complete — rolling back to the previous version"
     restore_code_snapshot "$UPDATE_BACKUP_DIR"
-    log_warn "Your data was not deleted. Database backup taken before the update:"
+    if ! systemctl is-active --quiet "$SERVICE_NAME"; then
+      systemctl start "$SERVICE_NAME" 2>/dev/null || true
+    fi
+    log_warn "The pre-update database backup is available for inspection or recovery:"
     log_dim "${UPDATE_BACKUP_DIR}/db.archive.gz"
     log_dim "Only if data looks wrong: sudo bash ${INSTALL_DIR}/deploy/update.sh --restore-db ${UPDATE_BACKUP_DIR} --yes"
+  elif [[ "$rc" -ne 0 && "$SERVICE_STOPPED_FOR_BACKUP" -eq 1 ]]; then
+    systemctl start "$SERVICE_NAME" 2>/dev/null || true
   fi
   [[ -n "$CLONE_DIR" ]] && rm -rf "$CLONE_DIR"
   exit "$rc"
@@ -689,12 +699,16 @@ on_exit() {
 # After restart: no core collection may have fewer rows than before the update.
 verify_data_counts() {
   local post name before after lost=0
-  [[ -n "$PRE_COUNTS" ]] || { log_warn "Pre-update counts unavailable — skipping data check"; return 0; }
+  [[ -n "$PRE_COUNTS" ]] || { log_err "Pre-update counts unavailable"; return 1; }
   post="$(snapshot_counts)"
   for name in "${COUNT_COLLECTIONS[@]}"; do
     before="$(count_of "$PRE_COUNTS" "$name")"
     after="$(count_of "$post" "$name")"
-    [[ "$before" =~ ^[0-9]+$ && "$after" =~ ^[0-9]+$ ]] || continue
+    if [[ ! "$before" =~ ^[0-9]+$ || ! "$after" =~ ^[0-9]+$ ]]; then
+      log_err "Could not verify ${name} record count"
+      lost=1
+      continue
+    fi
     if (( after < before )); then
       log_err "Data check: ${name} ${before} → ${after}"
       lost=1
@@ -874,11 +888,21 @@ apply_update() {
 
   ui_step "Backup data & current version"
   if [[ "$NO_BACKUP" -eq 1 ]]; then
-    log_warn "--no-backup: skipping backup and automatic rollback (not recommended)"
-  else
-    create_update_backup "$old_version" "$new_version" "$source_commit" || exit 1
-    ROLLBACK_ARMED=1
+    log_err "--no-backup is disabled: this update requires a verified database backup"
+    exit 1
   fi
+  if ! systemctl is-active --quiet "$SERVICE_NAME"; then
+    log_err "Application service is not running; refusing to take an unverifiable update snapshot"
+    exit 1
+  fi
+  systemctl stop "$SERVICE_NAME"
+  SERVICE_STOPPED_FOR_BACKUP=1
+  if systemctl is-active --quiet "$SERVICE_NAME"; then
+    log_err "Application service did not stop; refusing an inconsistent backup"
+    exit 1
+  fi
+  create_update_backup "$old_version" "$new_version" "$source_commit" || exit 1
+  ROLLBACK_ARMED=1
 
   ui_step "MongoDB security patches"
   update_mongodb_security_patches || exit 1
@@ -927,7 +951,8 @@ apply_update() {
   log_ok "MongoDB check finished"
 
   ui_step "Recover application data"
-  auto_recover_app_data || log_warn "Auto data recovery had issues — continuing"
+  # A version update must never select and restore an older database dump.
+  log_info "Automatic database recovery is skipped during updates"
   ensure_superadmin_exists || log_warn "Superadmin ensure skipped"
   log_ok "Data recovery pass finished"
 
@@ -944,6 +969,7 @@ apply_update() {
   ui_step "Restart & health checks"
   log_info "Restarting ${SERVICE_NAME}…"
   systemctl restart "$SERVICE_NAME"
+  SERVICE_STOPPED_FOR_BACKUP=0
   sleep 2
 
   if ! repair_mongodb_from_env; then
@@ -979,10 +1005,11 @@ apply_update() {
   fi
   log_ok "Installed version confirmed: v${installed_after}"
 
-  # From here on the new version is live and healthy; later checks only warn
+  verify_data_counts || fail_update "database record count verification failed"
+  # From here on the new version is live and data counts are verified.
   ROLLBACK_ARMED=0
-  verify_data_counts || true
-  prune_backups
+  # Keep prior backups as well as this update's snapshot; retention is a
+  # separate operator decision and must not remove recovery points here.
 
   # Persist + show DB version + data counts (helps empty-DB diagnosis)
   if [[ -x "${INSTALL_DIR}/deploy/restore-data.sh" ]]; then
@@ -1177,7 +1204,11 @@ main() {
   log_warn()  { echo -e "  ${YELLOW}▲${NC}  $*"; }
   log_err()   { echo -e "  ${RED}✖${NC}  $*" >&2; }
 
-  exit_docker_to_bare_metal_if_needed
+  if [[ -f "${INSTALL_DIR}/.docker-deployed" || -f "${INSTALL_DIR}/.env.docker" ]]; then
+    log_err "Legacy Docker deployment detected; automatic migration is disabled to avoid data loss"
+    log_dim "Keep the containers and their volumes intact; migrate the database separately before updating."
+    exit 1
+  fi
   apply_update "$CLONE_DIR"
 }
 
