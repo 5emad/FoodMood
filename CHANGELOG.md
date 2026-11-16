@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.16] - 2026-11-16
+
+### Fixed
+- Check Nginx redirects and static assets while the application is stopped during update step 11; verify dynamic theme CSS only after the application restarts.
+- Report a single HTTP status code when a dynamic asset returns an error, instead of concatenating `000` to it.
+
 ## [1.10.15] - 2026-11-16
 
 ### Fixed

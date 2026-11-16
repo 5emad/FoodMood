@@ -491,6 +491,11 @@ repair_tls_deployment() {
 
 verify_https_only_deployment() {
   local server_ip="$1"
+  local phase="${2:-full}"
+  if [[ "$phase" != "full" && "$phase" != "prestart" ]]; then
+    echo "Unknown HTTPS verification phase: ${phase}"
+    return 2
+  fi
   local configured_url="" canonical_host="" https_url=""
   local css_code redirect_location listen_443
 
@@ -529,19 +534,28 @@ PY
     fi
   fi
 
-  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/enterprise-theme.css" 2>/dev/null || echo '000')"
+  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/enterprise-theme.css" 2>/dev/null || true)"
+  css_code="${css_code:-000}"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS CSS check failed (${css_code})"
     return 1
   fi
 
-  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/vendor/fontawesome/css/all.min.css" 2>/dev/null || echo '000')"
+  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/vendor/fontawesome/css/all.min.css" 2>/dev/null || true)"
+  css_code="${css_code:-000}"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS vendor CSS check failed (${css_code})"
     return 1
   fi
 
-  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/theme-vars.css" 2>/dev/null || echo '000')"
+  # The updater keeps Node stopped through its Nginx step. Dynamic CSS is
+  # verified only after the application is restarted and healthy.
+  if [[ "$phase" == "prestart" ]]; then
+    return 0
+  fi
+
+  css_code="$(curl -skf --noproxy '*' --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/theme-vars.css" 2>/dev/null || true)"
+  css_code="${css_code:-000}"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS theme-vars.css check failed (${css_code})"
     return 1

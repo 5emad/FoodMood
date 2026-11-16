@@ -35,14 +35,24 @@ printf 'APP_URL=https://food.example.com\n' > "$tmp/.env"
 INSTALL_DIR="$tmp"
 ss() { printf 'LISTEN 0 511 0.0.0.0:443 0.0.0.0:*\n'; }
 REDIRECT_HOST=food.example.com
+THEME_CODE=200
 curl() {
   case "$*" in
     *http://192.0.2.10/login*|*https://192.0.2.10/login*)
       printf 'HTTP/1.1 301 Moved Permanently\r\nLocation: https://%s/login\r\n' "$REDIRECT_HOST" ;;
+    *'/css/theme-vars.css'*) printf '%s' "$THEME_CODE" ;;
     *) printf '200' ;;
   esac
 }
 verify_https_only_deployment 192.0.2.10
+THEME_CODE=502
+verify_https_only_deployment 192.0.2.10 prestart
+if verify_https_only_deployment 192.0.2.10 >"$tmp/full-check.log" 2>&1; then
+  echo 'Full HTTPS verification accepted an unavailable application' >&2
+  exit 1
+fi
+grep -qF 'HTTPS theme-vars.css check failed (502)' "$tmp/full-check.log"
+THEME_CODE=200
 REDIRECT_HOST=attacker.example
 if verify_https_only_deployment 192.0.2.10 >/dev/null 2>&1; then
   echo 'Verification accepted an incorrect redirect target' >&2

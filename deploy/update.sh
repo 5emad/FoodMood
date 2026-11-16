@@ -285,12 +285,12 @@ EOF
     ufw allow 443/tcp comment 'HTTPS / Nginx' >/dev/null 2>&1 || true
   fi
 
-  if verify_https_only_deployment "$server_ip"; then
-    log_ok "HTTPS ready (443, CSS, theme-vars)"
+  if verify_https_only_deployment "$server_ip" prestart; then
+    log_ok "HTTPS redirect and static assets ready (application starts next)"
   else
     log_warn "HTTPS verification had issues — retrying Nginx once"
     systemctl restart nginx 2>/dev/null || true
-    if verify_https_only_deployment "$server_ip"; then
+    if verify_https_only_deployment "$server_ip" prestart; then
       log_ok "HTTPS recovered after retry"
     else
       log_err "HTTPS checks still failing — see journalctl -u nginx"
