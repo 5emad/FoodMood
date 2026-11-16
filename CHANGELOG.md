@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.14] - 2026-11-16
+
+### Security
+- Redirect HTTP and mismatched HTTPS hosts to a fixed canonical origin instead of trusting the request Host header.
+- Select a domain only when the installed certificate covers it; keep IP fallback when no valid domain certificate is present.
+- Rebuild Nginx configuration after certificate uploads and stop executing app-writable scripts as root during TLS repair.
+- Verify canonical redirect targets, hide the Nginx version, and preserve security headers on static assets.
+
 ## [1.10.13] - 2026-11-16
 
 ### Security

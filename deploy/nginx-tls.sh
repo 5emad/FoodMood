@@ -68,6 +68,37 @@ extract_cert_primary_host() {
     | sed -n 's/.*CN=\([^,/]*\).*/\1/p' | head -1
 }
 
+valid_canonical_dns_host() {
+  local host="${1:-}"
+  [[ ${#host} -le 253 && "$host" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]]
+}
+
+select_canonical_host() {
+  local server_ip="$1" cert_path="$2" env_file="$3" configured_url="" configured_host="" cert_host=""
+  configured_url="$(grep '^APP_URL=' "$env_file" 2>/dev/null | cut -d= -f2- | tr -d '\r' || true)"
+  configured_host="$(python3 - "$configured_url" <<'PY'
+import sys
+from urllib.parse import urlsplit
+try:
+    print(urlsplit(sys.argv[1]).hostname or '')
+except ValueError:
+    print('')
+PY
+)"
+  if valid_canonical_dns_host "$configured_host" \
+    && openssl x509 -in "$cert_path" -noout -checkhost "$configured_host" 2>/dev/null | grep -q 'does match certificate'; then
+    echo "$configured_host"
+    return
+  fi
+  cert_host="$(extract_cert_primary_host "$cert_path" 2>/dev/null || true)"
+  if valid_canonical_dns_host "$cert_host" \
+    && openssl x509 -in "$cert_path" -noout -checkhost "$cert_host" 2>/dev/null | grep -q 'does match certificate'; then
+    echo "$cert_host"
+    return
+  fi
+  echo "$server_ip"
+}
+
 verify_cert_key_match() {
   local cert="$1" key="$2"
   local cert_pub key_pub
@@ -181,6 +212,8 @@ write_nginx_https_site() {
   local key_path="$2"
   local install_dir="$3"
   local ssl_kind="${4:-self-signed}"
+  local canonical_host="${5:-}"
+  [[ -n "$canonical_host" ]] || return 1
   local public_root="${install_dir}/backend/public"
   local ssl_listen
   ssl_listen="$(nginx_ssl_listen_args)"
@@ -195,13 +228,19 @@ server {
     listen 80 default_server;
     listen [::]:80 default_server;
     server_name _;
-    return 301 https://\$host\$request_uri;
+    server_tokens off;
+    return 301 https://${canonical_host}\$request_uri;
 }
 
 server {
     listen ${ssl_listen} default_server;
     listen [::]:${ssl_listen} default_server;
-    server_name _;
+    server_name ${canonical_host};
+    server_tokens off;
+
+    if (\$host != ${canonical_host}) {
+        return 301 https://${canonical_host}\$request_uri;
+    }
 
     ssl_certificate ${cert_path};
     ssl_certificate_key ${key_path};
@@ -234,13 +273,16 @@ server {
         alias ${public_root}/vendor/;
         expires 7d;
         add_header Cache-Control "public, immutable";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
         access_log off;
     }
 
     location = /css/theme-vars.css {
         proxy_pass http://foodmood_backend;
         proxy_http_version 1.1;
-        proxy_set_header Host \$host;
+        proxy_set_header Host ${canonical_host};
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
@@ -251,6 +293,9 @@ server {
         alias ${public_root}/css/;
         expires 7d;
         add_header Cache-Control "public, immutable";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
         access_log off;
     }
 
@@ -258,6 +303,9 @@ server {
         alias ${public_root}/js/;
         expires 7d;
         add_header Cache-Control "public, immutable";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
         access_log off;
     }
 
@@ -265,17 +313,20 @@ server {
         alias ${public_root}/spa/assets/;
         expires 7d;
         add_header Cache-Control "public, immutable";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
         access_log off;
     }
 
     location / {
         proxy_pass http://foodmood_backend;
         proxy_http_version 1.1;
-        proxy_set_header Host \$host;
+        proxy_set_header Host ${canonical_host};
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Forwarded-Host ${canonical_host};
         proxy_set_header X-Forwarded-Port 443;
         proxy_set_header Connection "";
         proxy_buffering on;
@@ -337,45 +388,12 @@ configure_app_https_env() {
   local server_ip="$1"
   local install_dir="$2"
   local app_user="$3"
-  local cert_path="${4:-}"
+  local canonical_host="${5:?canonical host required}"
   local env_file="${install_dir}/.env"
   local default_url="https://${server_ip}"
-  local https_url="$default_url"
-  local stored_url=""
-  local cert_host=""
-  local sync_from_cert="0"
+  local https_url="https://${canonical_host}"
 
   [[ -f "$env_file" ]] || return 0
-
-  if [[ -n "$cert_path" && -f "$cert_path" ]]; then
-    cert_host="$(extract_cert_primary_host "$cert_path")"
-    if [[ -n "$cert_host" ]]; then
-      https_url="https://${cert_host}"
-      sync_from_cert="1"
-    fi
-  fi
-
-  if [[ "$sync_from_cert" != "1" ]]; then
-    if declare -F read_mongo_public_url >/dev/null 2>&1; then
-      stored_url="$(read_mongo_public_url "$env_file" 2>/dev/null || true)"
-      stored_url="${stored_url//$'\r'/}"
-      stored_url="${stored_url//$'\n'/}"
-    fi
-
-    if [[ -n "$stored_url" ]]; then
-      https_url="${stored_url#http://}"
-      https_url="${https_url#https://}"
-      https_url="https://${https_url%%/*}"
-    else
-      local current_app_url
-      current_app_url="$(grep '^APP_URL=' "$env_file" 2>/dev/null | cut -d= -f2- | tr -d '\r' || true)"
-      if [[ -n "$current_app_url" && "$current_app_url" != "http://${server_ip}"* && "$current_app_url" != "http://${server_ip}/"* ]]; then
-        https_url="${current_app_url#http://}"
-        https_url="${https_url#https://}"
-        https_url="https://${https_url%%/*}"
-      fi
-    fi
-  fi
 
   nginx_tls_set_env_kv "$env_file" "TRUST_TLS" "true"
   nginx_tls_set_env_kv "$env_file" "APP_URL" "$https_url"
@@ -417,7 +435,7 @@ configure_https_only() {
   local server_ip="$1"
   local install_dir="$2"
   local app_user="$3"
-  local cert_path key_path ssl_kind resolved
+  local cert_path key_path ssl_kind resolved canonical_host
 
   if custom_ssl_source_paths "$install_dir" >/dev/null; then
     install_custom_certificate_for_nginx "$install_dir"
@@ -428,6 +446,7 @@ configure_https_only() {
   resolved="${resolved#*|}"
   key_path="${resolved%%|*}"
   ssl_kind="${resolved#*|}"
+  canonical_host="$(select_canonical_host "$server_ip" "$cert_path" "${install_dir}/.env")"
 
   local site_backup=""
   if [[ -f "$NGINX_SITE" ]]; then
@@ -435,7 +454,7 @@ configure_https_only() {
     cp -a "$NGINX_SITE" "$site_backup"
   fi
 
-  write_nginx_https_site "$cert_path" "$key_path" "$install_dir" "$ssl_kind"
+  write_nginx_https_site "$cert_path" "$key_path" "$install_dir" "$ssl_kind" "$canonical_host"
   if ! reload_nginx_food_site; then
     if [[ -n "$site_backup" && -f "$site_backup" ]]; then
       cp -a "$site_backup" "$NGINX_SITE"
@@ -445,7 +464,7 @@ configure_https_only() {
     return 1
   fi
   rm -f "$site_backup"
-  configure_app_https_env "$server_ip" "$install_dir" "$app_user" "$cert_path"
+  configure_app_https_env "$server_ip" "$install_dir" "$app_user" "$cert_path" "$canonical_host"
   ensure_ufw_web_ports
 }
 
@@ -466,22 +485,27 @@ repair_tls_deployment() {
 
   ensure_ssl_storage_permissions "$install_dir" "$app_user"
 
-  local custom_cert="${install_dir}/certs/ssl/custom.crt"
-  local custom_key="${install_dir}/certs/ssl/custom.key"
-  if [[ -f "$custom_cert" && -f "$custom_key" ]] && verify_cert_key_match "$custom_cert" "$custom_key"; then
-    if bash "${install_dir}/deploy/apply-custom-ssl.sh"; then
-      return 0
-    fi
-    echo "Custom SSL apply script failed — rebuilding Nginx with available certificate" >&2
-  fi
-
+  # Never execute a script from the app-writable installation tree as root.
   configure_https_only "$server_ip" "$install_dir" "$app_user"
 }
 
 verify_https_only_deployment() {
   local server_ip="$1"
-  local https_url="https://${server_ip}"
-  local css_code redirect_code listen_443
+  local configured_url="" canonical_host="" https_url=""
+  local css_code redirect_location listen_443
+
+  configured_url="$(grep '^APP_URL=' "${INSTALL_DIR:-/opt/food}/.env" 2>/dev/null | cut -d= -f2- | tr -d '\r' || true)"
+  canonical_host="$(python3 - "$configured_url" <<'PY'
+import sys
+from urllib.parse import urlsplit
+try:
+    print(urlsplit(sys.argv[1]).hostname or '')
+except ValueError:
+    print('')
+PY
+)"
+  canonical_host="${canonical_host:-$server_ip}"
+  https_url="https://${canonical_host}"
 
   listen_443="$(ss -tln 2>/dev/null | awk '$4 ~ /:443$/ {found=1} END{print found+0}')"
   if [[ "$listen_443" != "1" ]]; then
@@ -489,26 +513,35 @@ verify_https_only_deployment() {
     return 1
   fi
 
-  redirect_code="$(curl -sI --max-time 10 "http://${server_ip}/login" 2>/dev/null \
-    | tr -d '\r' | awk 'toupper($1)=="HTTP/" && $2 ~ /^301|302$/ {print $2; exit}')"
-  if [[ -z "$redirect_code" ]]; then
-    echo "HTTP to HTTPS redirect missing"
+  redirect_location="$(curl -sI --max-time 10 --resolve "${server_ip}:80:127.0.0.1" "http://${server_ip}/login" 2>/dev/null \
+    | tr -d '\r' | awk 'tolower($1)=="location:" {print $2; exit}')"
+  if [[ "$redirect_location" != "${https_url}/login" ]]; then
+    echo "HTTP redirect target is incorrect (expected ${https_url}/login, got ${redirect_location:-none})"
     return 1
   fi
 
-  css_code="$(curl -skf -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/enterprise-theme.css" 2>/dev/null || echo '000')"
+  if [[ "$canonical_host" != "$server_ip" ]]; then
+    redirect_location="$(curl -skI --max-time 10 --resolve "${server_ip}:443:127.0.0.1" "https://${server_ip}/login" 2>/dev/null \
+      | tr -d '\r' | awk 'tolower($1)=="location:" {print $2; exit}')"
+    if [[ "$redirect_location" != "${https_url}/login" ]]; then
+      echo "HTTPS IP redirect target is incorrect (expected ${https_url}/login, got ${redirect_location:-none})"
+      return 1
+    fi
+  fi
+
+  css_code="$(curl -skf --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/enterprise-theme.css" 2>/dev/null || echo '000')"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS CSS check failed (${css_code})"
     return 1
   fi
 
-  css_code="$(curl -skf -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/vendor/fontawesome/css/all.min.css" 2>/dev/null || echo '000')"
+  css_code="$(curl -skf --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/vendor/fontawesome/css/all.min.css" 2>/dev/null || echo '000')"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS vendor CSS check failed (${css_code})"
     return 1
   fi
 
-  css_code="$(curl -skf -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/theme-vars.css" 2>/dev/null || echo '000')"
+  css_code="$(curl -skf --resolve "${canonical_host}:443:127.0.0.1" -o /dev/null -w '%{http_code}' --max-time 15 "${https_url}/css/theme-vars.css" 2>/dev/null || echo '000')"
   if [[ "$css_code" != "200" ]]; then
     echo "HTTPS theme-vars.css check failed (${css_code})"
     return 1

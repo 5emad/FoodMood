@@ -29,6 +29,13 @@ detect_server_ip() {
     app_url="${app_url#https://}"
     ip="${app_url%%/*}"
     ip="${ip%%:*}"
+    if ! python3 - "$ip" <<'PY' >/dev/null 2>&1
+import ipaddress, sys
+ipaddress.ip_address(sys.argv[1])
+PY
+    then
+      ip=""
+    fi
   fi
   if [[ -z "$ip" || "$ip" == "127.0.0.1" || "$ip" == "localhost" ]]; then
     ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"

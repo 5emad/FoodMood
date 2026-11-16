@@ -85,16 +85,8 @@ fi
 install_custom_certificate_for_nginx "$INSTALL_DIR"
 
 detect_server_ip() {
-  local ip app_url
-  if [[ -f "${INSTALL_DIR}/.env" ]]; then
-    app_url="$(grep '^APP_URL=' "${INSTALL_DIR}/.env" 2>/dev/null | cut -d= -f2- | tr -d '\r' || true)"
-    app_url="${app_url#http://}"
-    app_url="${app_url#https://}"
-    ip="${app_url%%/*}"
-  fi
-  if [[ -z "$ip" ]]; then
-    ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-  fi
+  local ip
+  ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
   if [[ -z "$ip" ]]; then
     ip="127.0.0.1"
   fi
@@ -102,35 +94,10 @@ detect_server_ip() {
 }
 
 SERVER_IP="$(detect_server_ip)"
-NGINX_CERT_PATH="${NGINX_SSL_DIR}/foodmood.crt"
 
-reload_existing_nginx_site() {
-  ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/food 2>/dev/null || true
-  rm -f /etc/nginx/sites-enabled/default 2>/dev/null || true
-  local test_out
-  if test_out="$(nginx -t 2>&1)"; then
-    systemctl reload nginx
-    return 0
-  fi
-  echo "$test_out" >&2
-  return 1
-}
-
-if [[ -f "$NGINX_SITE" ]] && grep -qF "${NGINX_CERT_PATH}" "$NGINX_SITE" 2>/dev/null; then
-  if reload_existing_nginx_site; then
-    configure_app_https_env "$SERVER_IP" "$INSTALL_DIR" "$APP_USER" "$NGINX_CERT_PATH" || true
-  else
-    echo "nginx reload failed — rebuilding site config" >&2
-    configure_dual_stack "$SERVER_IP" "$INSTALL_DIR" "$APP_USER" || {
-      echo "nginx config test failed during SSL apply" >&2
-      exit 1
-    }
-  fi
-else
-  if ! configure_dual_stack "$SERVER_IP" "$INSTALL_DIR" "$APP_USER"; then
-    echo "nginx config test failed during SSL apply" >&2
-    exit 1
-  fi
+if ! configure_dual_stack "$SERVER_IP" "$INSTALL_DIR" "$APP_USER"; then
+  echo "nginx config test failed during SSL apply" >&2
+  exit 1
 fi
 
 systemctl restart "$SERVICE_NAME" || {
