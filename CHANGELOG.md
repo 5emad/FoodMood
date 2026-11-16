@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.10.10] - 2026-11-16
+
+### Documentation
+- Add EMAD PEYRAVI comments to the main backend, frontend, database, reporting, guest access, installation, and update entry points.
+
 ## [1.10.9] - 2026-11-16
 
 ### Fixed

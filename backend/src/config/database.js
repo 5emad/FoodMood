@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: MongoDB connection and health lifecycle.
 const mongoose = require('mongoose');
 const { recordLifecycleEvent } = require('../services/SystemLogService');
 const { markHealthy, markUnhealthy } = require('../helpers/HealthState');

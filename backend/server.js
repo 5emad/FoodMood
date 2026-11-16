@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: backend startup, middleware order, and HTTP routes.
 require('dotenv').config();
 // هفته شمسی و محاسبات تاریخ به وقت ایران وابسته است
 if (!process.env.TZ) process.env.TZ = 'Asia/Tehran';

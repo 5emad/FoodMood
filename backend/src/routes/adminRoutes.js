@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: protected administration API routes.
 const express = require('express');
 const multer = require('multer');
 const path = require('path');

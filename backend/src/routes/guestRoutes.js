@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: guest portal routes and access boundaries.
 const express = require('express');
 const guestAuthMiddleware = require('../middleware/guestAuthMiddleware');
 const GuestPortalController = require('../controllers/GuestPortalController');

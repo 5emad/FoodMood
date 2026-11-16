@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: client page routing and portal entry points.
 import { useEffect } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';

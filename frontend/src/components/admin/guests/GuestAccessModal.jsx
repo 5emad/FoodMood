@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: guest login links, QR codes, and password controls.
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { api } from '../../../api/client';

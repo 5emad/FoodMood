@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: administrator report selection and access checks.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, apiBlob, downloadBlob } from '../../../api/client';

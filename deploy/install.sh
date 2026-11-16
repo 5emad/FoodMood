@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# EMAD PEYRAVI: server installation and initial setup workflow.
 # ═══════════════════════════════════════════════════════════════
 #  FoodMood — single-file automated installer (Ubuntu/Debian)
 #  Zero prompts. All credentials are generated automatically and

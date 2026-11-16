@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: authentication and session API routes.
 const express = require('express');
 const AuthController = require('../controllers/AuthController');
 const authMiddleware = require('../middleware/authMiddleware');

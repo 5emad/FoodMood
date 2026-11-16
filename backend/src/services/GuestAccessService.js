@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: guest password, captcha, magic-link, and session rules.
 const crypto = require('crypto');
 const Guest = require('../models/Guest');
 const { hashPassword, comparePassword } = require('../helpers/SecurityHelper');

@@ -1,3 +1,4 @@
+// EMAD PEYRAVI: shared API client, CSRF handling, and portal request routing.
 let csrfPromise = null;
 let pathRewrite = null;
 let unauthorizedHandler = null;

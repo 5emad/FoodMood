@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# EMAD PEYRAVI: staged application update and rollback workflow.
 # ═══════════════════════════════════════════════════════════════
 #  FoodMood — Update
 #
