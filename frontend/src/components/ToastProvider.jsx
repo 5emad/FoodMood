@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Toaster, toast as sonnerToast } from 'sonner';
 import 'sonner/dist/styles.css';
+import { useResolvedTheme } from '../lib/theme';
 
 const ToastContext = createContext(null);
 
@@ -27,6 +28,7 @@ function showToast(message, type = 'success') {
 export function ToastProvider({ children }) {
   const toast = useCallback((message, type = 'success') => showToast(message, type), []);
   const value = useMemo(() => ({ toast }), [toast]);
+  const theme = useResolvedTheme();
 
   return (
     <ToastContext.Provider value={value}>
@@ -35,7 +37,7 @@ export function ToastProvider({ children }) {
         && createPortal(
           <Toaster
             dir="rtl"
-            theme="light"
+            theme={theme}
             position="top-center"
             richColors
             closeButton

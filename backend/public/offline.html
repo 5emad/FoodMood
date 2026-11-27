@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1B3F8D" />
+  <title>اتصال برقرار نیست</title>
+  <link rel="stylesheet" href="/vendor/vazirmatn/vazirmatn.css" />
+  <style>
+    :root { color-scheme: light dark; --bg: #F4F6FA; --card: #fff; --text: #17203D; --muted: #5A6B85; --brand: #1B3F8D; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0B1220; --card: #111A2E; --text: #E6EBF5; --muted: #94A3B8; --brand: #7FA2E0; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+      font-family: 'Vazirmatn', Tahoma, sans-serif; padding: 16px; }
+    .card { background: var(--card); border-radius: 14px; padding: 32px 28px; max-width: 380px; width: 100%; text-align: center;
+      border: 1px solid rgba(128, 140, 170, .2); border-top: 4px solid var(--brand); }
+    img { width: 64px; height: 64px; border-radius: 16px; background: #fff; object-fit: contain; }
+    h1 { font-size: 1.15rem; margin: 18px 0 8px; }
+    p { color: var(--muted); font-size: .92rem; line-height: 1.9; margin: 0 0 20px; }
+    a { display: inline-block; background: var(--brand); color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 9px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img src="/img/logo.png" alt="" />
+    <h1>اتصال به سامانه برقرار نیست</h1>
+    <p>اینترنت یا شبکه سازمان در دسترس نیست. پس از برقراری اتصال، دوباره تلاش کنید.</p>
+    <a href="/login">تلاش مجدد</a>
+  </main>
+</body>
+</html>

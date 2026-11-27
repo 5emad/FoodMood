@@ -62,7 +62,8 @@ const app  = express();
 const PORT = process.env.PORT || 3000;
 // Nginx is the public entry point; never expose the Node API directly.
 const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
-if (process.env.NODE_ENV === 'production' && !['127.0.0.1', '::1', 'localhost'].includes(BIND_HOST)) {
+if (process.env.NODE_ENV === 'production' && !['127.0.0.1', '::1', 'localhost'].includes(BIND_HOST)
+    && !(process.env.MONGODB_DOCKER_INTERNAL === 'true' && BIND_HOST === '0.0.0.0')) {
   throw new Error('Production BIND_HOST must be loopback');
 }
 const SESSION_SECRET = process.env.SESSION_SECRET;
@@ -118,6 +119,11 @@ app.use('/assets', express.static(path.join(publicDir, 'spa', 'assets'), {
   setHeaders: staticHeaders,
 }));
 app.get('/favicon.ico', (_req, res) => res.redirect(302, '/img/logo.png'));
+// PWA: manifest, service worker (root scope) and Android TWA asset links
+const PwaController = require('./src/controllers/PwaController');
+app.get('/manifest.webmanifest', PwaController.manifest);
+app.get('/sw.js', PwaController.serviceWorker);
+app.get('/.well-known/assetlinks.json', PwaController.assetLinks);
 
 // Liveness probe — always 200 once the process accepts HTTP (DB readiness is separate).
 app.get('/healthz', (_req, res) => {
@@ -435,6 +441,7 @@ async function runPostConnectTasks() {
   await ensureCurrentWeek();
   const { dedupeWeeks } = require('./src/services/WeekService');
   await dedupeWeeks().catch(() => {});
+  await require('./src/services/SurveyService').seedDefaults().catch((e) => console.warn('[survey] seed:', e.message));
   const { syncAllMenuItemReservedCounts } = require('./src/helpers/ReservationHelper');
   await syncAllMenuItemReservedCounts().catch(() => {});
   // پر کردن dailyMenuId برای سفارش‌های قدیمی — یک $in + bulkWrite (بدون N+1)

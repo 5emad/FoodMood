@@ -5,6 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-11-27
+
+### Added
+- Light, dark and automatic (follows the OS) colour modes with a switch on the login page, user portal and admin sidebar; applied before first paint.
+- Progressive Web App: web manifest, service worker (static assets only — never API, payment or authenticated pages), offline page, maskable icons.
+- Android app suggestion on the login page (PWA install / WebAPK, iOS instructions, optional direct APK link via `ANDROID_APK_URL`), Bubblewrap TWA config in `android/` and `/.well-known/assetlinks.json` from `ANDROID_TWA_PACKAGE` / `ANDROID_TWA_SHA256`.
+- Anonymous, optional weekly / monthly / one-off surveys shown after login: 4-level food ratings for meals the user actually received plus custom questions (rating, choice, short text). Users can answer, postpone for the session, or skip the cycle.
+- Admin «نظرسنجی» tab: create surveys, target departments or guests, and view aggregated results per cycle (food averages, distributions, participation, shuffled comments).
+- Admin home dashboard: KPIs, smooth multi-series trend chart with hover tooltip, 7-day kitchen forecast, order status ring, top foods, department consumption, staff satisfaction, finance summary; auto-refresh every 2 minutes, 60 s server cache.
+- Per-admin section permissions (superadmin → «دسترسی مدیران»), enforced server-side on admin, order and food APIs; no list keeps full access.
+- Announcement priority (normal / important / urgent), topbar bell with unread badge, slide-in notification for new items and a redesigned announcement drawer.
+- `npm test` runs the full no-database test set, including new survey anonymity and section-guard tests.
+
+### Changed
+- Enterprise visual style: flat brand surfaces, no decorative gradients, blobs or noise texture; calmer shadows.
+- Admin panel code is lazy-loaded; the login/portal bundle shrank from ~793 kB to ~425 kB.
+- Admins land on `/admin/dashboard` after login; legacy `/admin/dashboard?tab=` links still work.
+- Docker: production-only dependencies, non-root runtime via `setpriv` + `tini`, dropped capabilities, `no-new-privileges`, memory/CPU/PID limits, log rotation, configurable MongoDB cache and pool size, gzip/keepalive/HTTP2/HSTS in Nginx.
+
+### Security
+- Survey answers store no user, department, IP or precise time and use random ids; duplicate voting is prevented with a separate HMAC receipt that cannot be joined to the answers.
+- `npm audit`: 0 known vulnerabilities (backend and frontend) at release time.
+
+
 ## [1.10.16] - 2026-11-16
 
 ### Fixed

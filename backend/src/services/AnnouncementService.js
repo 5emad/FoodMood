@@ -25,6 +25,7 @@ function toAnnouncementDto(doc, extras = {}) {
     title: content.title,
     body: content.body,
     audience: doc.audience,
+    priority: ['important', 'urgent'].includes(doc.priority) ? doc.priority : 'info',
     departmentIds: (doc.departmentIds || []).map((id) => String(id)),
     isActive: doc.isActive,
     expiresAt: doc.expiresAt || null,
@@ -120,7 +121,9 @@ async function listActiveForUser(user) {
     .map(({ isActive, ...item }) => item);
 }
 
-async function createAnnouncement({ title, body, audience, departmentIds, isActive, expiresAt, createdBy }) {
+const normPriority = (p) => (['important', 'urgent'].includes(p) ? p : 'info');
+
+async function createAnnouncement({ title, body, audience, departmentIds, isActive, expiresAt, createdBy, priority }) {
   const normalizedAudience = audience === 'department' ? 'department' : 'all';
   const deptIds = normalizedAudience === 'department'
     ? (departmentIds || []).filter(Boolean)
@@ -139,6 +142,7 @@ async function createAnnouncement({ title, body, audience, departmentIds, isActi
     bodyEnc: '',
     audience: normalizedAudience,
     departmentIds: deptIds,
+    priority: normPriority(priority),
     isActive: isActive !== false,
     expiresAt: expiresAt || null,
     createdBy: createdBy || null,
@@ -147,7 +151,7 @@ async function createAnnouncement({ title, body, audience, departmentIds, isActi
   return toAnnouncementDto(doc.toObject());
 }
 
-async function updateAnnouncement(id, { title, body, audience, departmentIds, isActive, expiresAt }) {
+async function updateAnnouncement(id, { title, body, audience, departmentIds, isActive, expiresAt, priority }) {
   const doc = await Announcement.findById(id);
   if (!doc) {
     const error = new Error('اطلاعیه یافت نشد');
@@ -177,6 +181,7 @@ async function updateAnnouncement(id, { title, body, audience, departmentIds, is
     throw error;
   }
   if (isActive !== undefined) doc.isActive = !!isActive;
+  if (priority !== undefined) doc.priority = normPriority(priority);
   if (expiresAt !== undefined) doc.expiresAt = expiresAt || null;
 
   await doc.save();
@@ -200,4 +205,5 @@ module.exports = {
   updateAnnouncement,
   deleteAnnouncement,
   endOfJalaliDay,
+  resolveUserDepartmentIds,
 };

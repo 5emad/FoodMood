@@ -49,6 +49,11 @@ const ldapProfileSchema = new mongoose.Schema({
     enum: ['user', 'admin'],
     default: 'user',
   },
+  /** Panel sections an admin may use (empty/undefined = all). Superadmin ignores it. */
+  adminPermissions: {
+    type: [String],
+    default: undefined,
+  },
   updatedAt: {
     type: Date,
     default: Date.now,

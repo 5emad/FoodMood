@@ -107,6 +107,14 @@ const bulkActionLimiter = createLimiter({
   keyGenerator: (req) => `bulk:${req.user?.id || resolveClientIp(req)}`,
 });
 
+/** ثبت/رد نظرسنجی کاربر */
+const surveyLimiter = createLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  message: { success: false, message: 'درخواست‌های نظرسنجی بیش از حد است. کمی بعد تلاش کنید.' },
+  keyGenerator: (req) => `survey:${req.user?.id || req.user?.username || req.user?.guestId || resolveClientIp(req)}`,
+});
+
 const backupRestoreLimiter = createLimiter({
   windowMs: 60 * 60 * 1000,
   max: Number(process.env.BACKUP_RESTORE_RATE_LIMIT_MAX || 20),
@@ -186,6 +194,7 @@ module.exports = {
   captchaLimiter,
   passwordChangeLimiter,
   bulkActionLimiter,
+  surveyLimiter,
   backupRestoreLimiter,
   directClientIp,
   resolveClientIp,

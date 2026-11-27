@@ -1,0 +1,1 @@
+var e=[`dashboard`,`reports`,`weeks`,`orders`,`foods`,`users`,`departments`,`finance`,`payments`,`guests`,`announcements`,`surveys`,`backup`];function t(t){return e.includes(t)}function n(e){return`/admin/${t(e)?e:`dashboard`}`}function r(e){let n=String(e||``).split(`/`).filter(Boolean);return n[0]===`admin`&&t(n[1])?n[1]:`dashboard`}export{t as n,r,n as t};

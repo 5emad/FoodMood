@@ -5,8 +5,11 @@ import { allowedAdminTabs, normalizeAdminCapabilities } from '../lib/portalCapab
 import { adminTabPath, tabFromPathname } from '../lib/adminPaths';
 import BrandLogo from '../components/BrandLogo';
 import ErrorScreen from '../components/ErrorScreen';
+import ThemeToggle from '../components/ThemeToggle';
 
 const TAB_META = {
+  dashboard: { label: 'داشبورد', icon: 'fa-gauge-high', sub: 'نمای کلی رزروها، پیش‌بینی آشپزخانه و رضایت کاربران' },
+  surveys: { label: 'نظرسنجی', icon: 'fa-square-poll-vertical', sub: 'نظرسنجی هفتگی/ماهانه و امتیاز غذاها — کاملاً ناشناس' },
   reports: { label: 'گزارش‌ها', icon: 'fa-chart-line', sub: 'گزارش هفتگی، پرسنلی و تامین‌کننده' },
   weeks: { label: 'هفته‌ها', icon: 'fa-calendar-week', sub: 'تعریف هفته و چیدمان منو' },
   orders: { label: 'سفارش‌ها', icon: 'fa-clipboard-list', sub: 'تایید و پیگیری سفارش‌ها' },
@@ -21,11 +24,12 @@ const TAB_META = {
 };
 
 const MENU_GROUPS = [
-  { id: 'main', label: 'اصلی', icon: 'fa-th-large', tabs: ['reports'] },
+  { id: 'main', label: 'اصلی', icon: 'fa-th-large', tabs: ['dashboard', 'reports'] },
   { id: 'food-plan', label: 'برنامه غذایی', icon: 'fa-utensils', tabs: ['weeks', 'foods'] },
   { id: 'orders-guests', label: 'سفارش و مهمان', icon: 'fa-clipboard-list', tabs: ['orders', 'guests'] },
   { id: 'organization', label: 'سازمان', icon: 'fa-sitemap', tabs: ['users', 'departments'] },
-  { id: 'finance-info', label: 'مالی و اطلاعیه', icon: 'fa-coins', tabs: ['finance', 'payments', 'announcements'] },
+  { id: 'finance', label: 'مالی', icon: 'fa-coins', tabs: ['finance', 'payments'] },
+  { id: 'engagement', label: 'ارتباط با کارکنان', icon: 'fa-comments', tabs: ['announcements', 'surveys'] },
   { id: 'system', label: 'سامانه', icon: 'fa-hard-drive', tabs: ['backup'] },
 ];
 
@@ -34,11 +38,13 @@ const SUPER_GROUP = { id: 'super', label: 'سوپر ادمین', icon: 'fa-shiel
 const SUPER_LINKS = [
   { path: '/admin/super/settings', label: 'تنظیمات', icon: 'fa-sliders', feature: 'superSettings', sub: 'عمومی، ظرفیت، LDAP و ظاهر' },
   { path: '/admin/super/security', label: 'امنیت و لاگ', icon: 'fa-shield-halved', feature: 'security', sub: 'WAF و قفل حساب' },
+  { path: '/admin/super/access', label: 'دسترسی مدیران', icon: 'fa-user-lock', feature: 'adminAccess', sub: 'محدودسازی بخش‌های پنل برای هر مدیر' },
 ];
 
 const SUPER_PAGE_META = {
   '/admin/super/settings': SUPER_LINKS[0],
   '/admin/super/security': SUPER_LINKS[1],
+  '/admin/super/access': SUPER_LINKS[2],
 };
 
 function groupForTab(tab) {
@@ -317,6 +323,7 @@ export default function AdminLayout() {
               </span>
             </div>
           </div>
+          <div className="sidebar-theme-row"><ThemeToggle /></div>
           <div className="sidebar-action-links">
             <Link to="/user/dashboard" className="sidebar-action-link sidebar-action-link--portal">
               <i className="fas fa-eye" /> مشاهده پرتال

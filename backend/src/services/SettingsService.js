@@ -58,6 +58,19 @@ function publicSettings(settings) {
  * Minimal subset safe for unauthenticated pages (login/register/SPA bootstrap).
  * Never include LDAP, URLs, theme internals or anything operational.
  */
+/** Optional TWA .apk download (env ANDROID_APK_URL): same-origin path or https URL only. */
+function androidApkUrl() {
+  const raw = String(process.env.ANDROID_APK_URL || '').trim();
+  if (!raw) return '';
+  if (/^\/(?!\/)[A-Za-z0-9._~/-]+\.apk$/.test(raw) && !raw.includes('..')) return raw;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && /\.apk$/i.test(u.pathname) ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
 function anonymousSettings(settings) {
   const raw = settings && settings.toObject
     ? settings.toObject({ getters: false, virtuals: false })
@@ -66,6 +79,7 @@ function anonymousSettings(settings) {
     organizationName: raw.organizationName || 'سامانه تغذیه',
     uiFont: raw.uiFont === 'yekanbakh' ? 'yekanbakh' : 'vazirmatn',
     allowLocalRegistration: isEnabledFlag(raw.allowLocalRegistration, false),
+    androidApkUrl: androidApkUrl(),
   };
 }
 

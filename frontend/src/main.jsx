@@ -6,6 +6,8 @@ import App from './App';
 import { ToastProvider } from './components/ToastProvider';
 import { api } from './api/client';
 import { applyAppFont, refreshThemeVars } from './lib/appFont';
+import { applyTheme } from './lib/theme';
+import { registerServiceWorker } from './lib/pwa';
 import 'sweetalert2/dist/sweetalert2.min.css';
 import 'sonner/dist/styles.css';
 import './styles/spa.css';
@@ -13,6 +15,8 @@ import './styles/admin-panel.css';
 import './styles/auth.css';
 import './styles/admin-theme.css';
 import './styles/responsive.css';
+import './styles/features.css';
+import './styles/theme-modes.css';
 
 function getBootstrapData() {
   try {
@@ -23,6 +27,9 @@ function getBootstrapData() {
     return null;
   }
 }
+
+applyTheme();
+registerServiceWorker();
 
 const boot = getBootstrapData();
 if (boot && boot.settings && boot.settings.uiFont) {

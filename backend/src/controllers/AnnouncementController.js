@@ -48,7 +48,7 @@ class AnnouncementController {
 
   static async create(req, res, next) {
     try {
-      const { title, body, audience, departmentIds, isActive, expiresAt, jalaliExpiresAt } = req.body;
+      const { title, body, audience, departmentIds, isActive, expiresAt, jalaliExpiresAt, priority } = req.body;
       if (!String(title || '').trim()) {
         return res.status(400).json({ message: 'عنوان اطلاعیه الزامی است' });
       }
@@ -62,6 +62,7 @@ class AnnouncementController {
         audience,
         departmentIds,
         isActive,
+        priority,
         expiresAt: resolveExpiresAt({ expiresAt, jalaliExpiresAt }),
         createdBy: resolveCreatedById(req.user),
       });
@@ -75,7 +76,7 @@ class AnnouncementController {
 
   static async update(req, res, next) {
     try {
-      const { title, body, audience, departmentIds, isActive, expiresAt, jalaliExpiresAt } = req.body;
+      const { title, body, audience, departmentIds, isActive, expiresAt, jalaliExpiresAt, priority } = req.body;
       const resolvedExpires = resolveExpiresAt({ expiresAt, jalaliExpiresAt });
       const data = await AnnouncementService.updateAnnouncement(req.params.id, {
         title,
@@ -83,6 +84,7 @@ class AnnouncementController {
         audience,
         departmentIds,
         isActive,
+        priority,
         expiresAt: resolvedExpires,
       });
 

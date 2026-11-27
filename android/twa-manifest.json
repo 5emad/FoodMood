@@ -1,0 +1,41 @@
+{
+  "packageId": "ir.foodmood.app",
+  "host": "food.example.com",
+  "name": "سامانه تغذیه",
+  "launcherName": "سامانه تغذیه",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#1B3F8D",
+  "themeColorDark": "#0B1220",
+  "navigationColor": "#0F2350",
+  "navigationColorDark": "#0B1220",
+  "backgroundColor": "#0F2350",
+  "enableNotifications": false,
+  "startUrl": "/login?source=twa",
+  "iconUrl": "https://food.example.com/img/pwa/icon-512.png",
+  "maskableIconUrl": "https://food.example.com/img/pwa/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./foodmood-release.keystore",
+    "alias": "foodmood"
+  },
+  "appVersionName": "1.11.0",
+  "appVersionCode": 11100,
+  "shortcuts": [
+    {
+      "name": "رزرو غذا",
+      "shortName": "رزرو",
+      "url": "/user/dashboard",
+      "chosenIconUrl": "https://food.example.com/img/pwa/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://food.example.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": { "enabled": false },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 21
+}

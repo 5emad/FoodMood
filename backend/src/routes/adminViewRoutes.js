@@ -2,11 +2,10 @@ const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
-const { getAdminCapabilities } = require('../helpers/PermissionHelper');
+const { getAdminCapabilities, ADMIN_TABS } = require('../helpers/PermissionHelper');
 const { getSettingsLean, adminWorkspaceSettings } = require('../services/SettingsService');
 
 const superadminOnly = roleMiddleware(['superadmin']);
-const ADMIN_TABS = ['reports', 'weeks', 'orders', 'foods', 'users', 'departments', 'finance', 'payments', 'guests', 'announcements', 'backup'];
 
 async function renderDashboard(req, res, next, activePage) {
   try {
@@ -28,13 +27,14 @@ async function renderDashboard(req, res, next, activePage) {
 }
 
 router.get('/', authMiddleware, roleMiddleware(['admin', 'superadmin']), (req, res) => {
-  res.redirect(302, '/admin/reports');
+  res.redirect(302, '/admin/dashboard');
 });
 
-router.get('/dashboard', authMiddleware, roleMiddleware(['admin', 'superadmin']), (req, res) => {
+// Legacy /admin/dashboard?tab=x links; without ?tab it is the dashboard tab itself.
+router.get('/dashboard', authMiddleware, roleMiddleware(['admin', 'superadmin']), (req, res, next) => {
   const tab = String(req.query.tab || '');
-  if (ADMIN_TABS.includes(tab)) return res.redirect(302, `/admin/${tab}`);
-  return res.redirect(302, '/admin/reports');
+  if (tab && tab !== 'dashboard' && ADMIN_TABS.includes(tab)) return res.redirect(302, `/admin/${tab}`);
+  return next();
 });
 
 ADMIN_TABS.forEach((tab) => {

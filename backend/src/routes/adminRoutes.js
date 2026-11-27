@@ -11,6 +11,10 @@ const DiscountCodeController = require('../controllers/DiscountCodeController');
 const UserReservationController = require('../controllers/UserReservationController');
 const authMiddleware = require('../middleware/authMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
+const SurveyController = require('../controllers/SurveyController');
+const InsightsController = require('../controllers/InsightsController');
+const AdminAccessController = require('../controllers/AdminAccessController');
+const { adminSectionGuard } = require('../helpers/AdminAccessHelper');
 const { backupRestoreLimiter, bulkActionLimiter } = require('../middleware/rateLimiter');
 const { createWafParamsRestoreMiddleware } = require('../middleware/firewtwallPatches');
 
@@ -37,7 +41,16 @@ const sslUpload = multer({
   limits: { fileSize: 2 * 1024 * 1024 },
 });
 
-router.use(authMiddleware, roleMiddleware(['admin', 'superadmin']));
+router.use(authMiddleware, roleMiddleware(['admin', 'superadmin']), adminSectionGuard);
+
+router.get('/insights', InsightsController.overview);
+router.get('/access', roleMiddleware(['superadmin']), AdminAccessController.list);
+router.put('/access/:id', roleMiddleware(['superadmin']), AdminAccessController.update);
+router.get('/surveys', SurveyController.adminList);
+router.post('/surveys', SurveyController.adminCreate);
+router.put('/surveys/:id', SurveyController.adminUpdate);
+router.delete('/surveys/:id', SurveyController.adminDelete);
+router.get('/surveys/:id/results', SurveyController.adminResults);
 
 router.get('/dashboard', AdminController.dashboard);
 router.get('/finance-settings', AdminController.getFinanceSettings);

@@ -1,19 +1,22 @@
 // EMAD PEYRAVI: client page routing and portal entry points.
-import { useEffect } from 'react';
-import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import CompleteProfilePage from './pages/CompleteProfilePage';
 import UserDashboardPage from './pages/UserDashboardPage';
 import FoodsPage from './pages/FoodsPage';
 import GuestPortalPage from './pages/GuestPortalPage';
-import AdminLayout from './layouts/AdminLayout';
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import SuperSettingsPanel from './components/admin/super/SuperSettingsPanel';
-import SuperSecurityPanel from './components/admin/super/SuperSecurityPanel';
+// Admin panel is code-split: staff on the login page / user portal never download it.
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const SuperSettingsPanel = lazy(() => import('./components/admin/super/SuperSettingsPanel'));
+const SuperSecurityPanel = lazy(() => import('./components/admin/super/SuperSecurityPanel'));
+const AdminAccessPanel = lazy(() => import('./components/admin/super/AdminAccessPanel'));
+
+const Loading = () => <div className="app-route-loading" role="status"><div className="spinner" /></div>;
 import UnavailablePage from './pages/UnavailablePage';
 import NotFoundPage from './pages/NotFoundPage';
-import { adminTabPath, isAdminTab } from './lib/adminPaths';
 import SessionIdleGuard from './components/SessionIdleGuard';
 
 function RootRedirect() {
@@ -38,19 +41,11 @@ function LogoutRedirect() {
   );
 }
 
-function AdminLegacyUrlRedirect() {
-  const [params] = useSearchParams();
-  const tab = params.get('tab');
-  if (tab && isAdminTab(tab)) {
-    return <Navigate to={adminTabPath(tab)} replace />;
-  }
-  return <Navigate to="/admin/reports" replace />;
-}
-
 export default function App() {
   return (
     <>
       <SessionIdleGuard />
+      <Suspense fallback={<Loading />}>
       <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<LoginPage />} />
@@ -62,13 +57,13 @@ export default function App() {
       <Route path="/guest" element={<GuestPortalPage />} />
       <Route path="/guest/:token" element={<GuestPortalPage />} />
       <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<Navigate to="/admin/reports" replace />} />
+        <Route index element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="super/settings" element={<SuperSettingsPanel />} />
         <Route path="super/security" element={<SuperSecurityPanel />} />
+        <Route path="super/access" element={<AdminAccessPanel />} />
         <Route path="super/backup" element={<Navigate to="/admin/backup" replace />} />
         <Route path=":tab" element={<AdminDashboardPage />} />
       </Route>
-      <Route path="/admin/dashboard" element={<AdminLegacyUrlRedirect />} />
       {/* Always hit Express GET /logout so session/cookies are cleared */}
       <Route
         path="/logout"
@@ -79,6 +74,7 @@ export default function App() {
       <Route path="/service-unavailable" element={<UnavailablePage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+      </Suspense>
     </>
   );
 }

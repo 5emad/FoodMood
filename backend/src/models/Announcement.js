@@ -28,6 +28,11 @@ const announcementSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Department',
   }],
+  priority: {
+    type: String,
+    enum: ['info', 'important', 'urgent'],
+    default: 'info',
+  },
   isActive: {
     type: Boolean,
     default: true,

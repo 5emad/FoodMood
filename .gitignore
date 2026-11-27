@@ -29,3 +29,15 @@ backend/public/uploads/**
 
 # رسیدهای کارت به کارت (محرمانه)
 backend/storage/
+.env.docker
+.docker-data/
+.docker-backups/
+certs/
+
+# Android signing material (never commit)
+android/*.keystore
+android/*.jks
+android/app/
+android/build/
+android/*.apk
+android/*.aab

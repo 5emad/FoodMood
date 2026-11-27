@@ -12,6 +12,9 @@ import { faDigits, jdate, money } from '../utils/format';
 import PaymentModal from '../components/payment/PaymentModal';
 import PaymentInvoice from '../components/payment/PaymentInvoice';
 import ModalPortal from '../components/ModalPortal';
+import ThemeToggle from '../components/ThemeToggle';
+import AnnouncementCenter from '../components/AnnouncementCenter';
+import SurveyPrompt from '../components/SurveyPrompt';
 import {
   BILL_STATUS_CLASS,
   BILL_STATUS_LABEL,
@@ -672,6 +675,8 @@ export default function UserDashboardPage({ guestMode = false, onLogout = null }
 
         <div className="user-portal-main">
           <header className="portal-topbar">
+            <ThemeToggle compact className="portal-theme-toggle" />
+            <AnnouncementCenter items={announcements} />
             <div className={`portal-user-menu${userMenuOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -710,7 +715,7 @@ export default function UserDashboardPage({ guestMode = false, onLogout = null }
                     </button>
                   )}
                   {showAdminLink && (
-                    <Link to="/admin/reports" role="menuitem" className="portal-user-menu-item" onClick={() => setUserMenuOpen(false)}>
+                    <Link to="/admin" role="menuitem" className="portal-user-menu-item" onClick={() => setUserMenuOpen(false)}>
                       <i className="fas fa-cogs" />
                       <span>پنل مدیریت</span>
                     </Link>
@@ -1166,36 +1171,7 @@ export default function UserDashboardPage({ guestMode = false, onLogout = null }
         </div>
       </main>
 
-      {announcements.length > 0 && (
-        <div className="announcements-ui">
-          <button type="button" className="ann-fab" onClick={() => setDrawerOpen(true)} aria-label="اطلاعیه‌ها">
-            <i className="fas fa-bullhorn" />
-            <span className="ann-fab-count">{faDigits(announcements.length)}</span>
-          </button>
-          {drawerOpen && (
-            <>
-              <div className="ann-drawer-overlay" onClick={() => setDrawerOpen(false)} />
-              <div className="ann-drawer is-open" role="dialog" aria-modal="true" aria-label="اطلاعیه‌های فعال">
-                <div className="ann-drawer-handle" aria-hidden="true" />
-                <div className="ann-drawer-header">
-                  <div className="ann-drawer-title"><i className="fas fa-bullhorn" /> اطلاعیه‌های فعال</div>
-                  <button type="button" className="btn-icon ann-drawer-close" onClick={() => setDrawerOpen(false)} aria-label="بستن">
-                    <i className="fas fa-times" />
-                  </button>
-                </div>
-                <div className="ann-drawer-body">
-                  {announcements.map((a) => (
-                    <article key={a._id} className="announcement-card">
-                      <div className="announcement-card-title">{a.title}</div>
-                      <div className="announcement-card-body">{a.body}</div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      <SurveyPrompt disabled={loading} />
 
       {payTarget && (
         <PaymentModal

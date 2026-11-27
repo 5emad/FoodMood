@@ -27,4 +27,13 @@ function mountStatementAndPaymentRoutes(router) {
   return router;
 }
 
-module.exports = { mountStatementAndPaymentRoutes };
+/** Anonymous optional surveys — shared by staff and guest portals. */
+function mountSurveyRoutes(router) {
+  const SurveyController = require('../controllers/SurveyController');
+  const { surveyLimiter } = require('../middleware/rateLimiter');
+  router.get('/surveys/pending', SurveyController.pending);
+  router.post('/surveys/:id/submit', surveyLimiter, SurveyController.submit);
+  router.post('/surveys/:id/skip', surveyLimiter, SurveyController.skip);
+}
+
+module.exports = { mountStatementAndPaymentRoutes, mountSurveyRoutes };

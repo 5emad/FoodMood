@@ -66,7 +66,7 @@ export default function LoginPage() {
 
   function redirectAfterLogin(user) {
     if (user?.mustSetFullName) return navigate('/complete-profile');
-    if (user?.role === 'admin' || user?.role === 'superadmin') return navigate('/admin/reports');
+    if (user?.role === 'admin' || user?.role === 'superadmin') return navigate('/admin');
     return navigate('/user/dashboard');
   }
 
@@ -156,7 +156,7 @@ export default function LoginPage() {
       setBootstrapToken('');
       resetCsrf();
       if (res.user) redirectAfterLogin(res.user);
-      else navigate('/admin/reports');
+      else navigate('/admin');
     } catch (err) {
       setFieldError({ field: 'token', message: err.message || 'توکن امنیتی نامعتبر است.' });
     } finally {
@@ -167,7 +167,7 @@ export default function LoginPage() {
   const version = config.appVersionFa || config.appVersion;
 
   return (
-    <AuthShell title={step === '2fa' ? 'تایید هویت سوپر ادمین' : 'ورود به سامانه'} brand={config.organizationName} version={version}>
+    <AuthShell title={step === '2fa' ? 'تایید هویت سوپر ادمین' : 'ورود به سامانه'} brand={config.organizationName} version={version} showInstall={step === 'login'}>
       {alert && <div className={`fm-alert fm-alert-${alert.type}`} role="status">{alert.text}</div>}
 
       {step === 'login' ? (

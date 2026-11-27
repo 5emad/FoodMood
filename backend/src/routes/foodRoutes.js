@@ -5,6 +5,7 @@ const FoodCategoryController = require('../controllers/FoodCategoryController');
 const authMiddleware = require('../middleware/authMiddleware');
 const optionalAuthMiddleware = require('../middleware/optionalAuthMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
+const { requireAdminSection } = require('../helpers/AdminAccessHelper');
 const {
   createImageDiskUpload,
   assertUploadedImageMagic,
@@ -15,7 +16,7 @@ const { bulkActionLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
 const uploadDir = path.join(__dirname, '..', '..', 'public', 'uploads', 'foods');
 const upload = createImageDiskUpload({ destDir: uploadDir, maxSizeMb: 5, filenamePrefix: 'food' });
-const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin'])];
+const adminOnly = [authMiddleware, roleMiddleware(['admin', 'superadmin']), requireAdminSection('foods')];
 const restoreIds = createWafParamsRestoreMiddleware();
 
 // Categories — قبل از /:id تا با مسیر غذا تداخل نکند
@@ -38,6 +39,7 @@ router.post(
   '/',
   authMiddleware,
   roleMiddleware(['admin', 'superadmin']),
+  requireAdminSection('foods'),
   upload.single('image'),
   assertUploadedImageMagic,
   FoodController.create,
@@ -46,11 +48,12 @@ router.put(
   '/:id',
   authMiddleware,
   roleMiddleware(['admin', 'superadmin']),
+  requireAdminSection('foods'),
   restoreIds,
   upload.single('image'),
   assertUploadedImageMagic,
   FoodController.update,
 );
-router.delete('/:id', authMiddleware, roleMiddleware(['admin', 'superadmin']), restoreIds, FoodController.delete);
+router.delete('/:id', authMiddleware, roleMiddleware(['admin', 'superadmin']), requireAdminSection('foods'), restoreIds, FoodController.delete);
 
 module.exports = router;

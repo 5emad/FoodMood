@@ -23,6 +23,16 @@ function isLoopbackMongoUri(uri) {
   }
 }
 
+function isDockerMongoUri(uri) {
+  if (process.env.MONGODB_DOCKER_INTERNAL !== 'true' || !uri.startsWith('mongodb://')) return false;
+  try {
+    const parsed = new URL(uri);
+    return parsed.hostname === 'mongo' && (!parsed.port || parsed.port === '27017');
+  } catch {
+    return false;
+  }
+}
+
 function attachConnectionListeners() {
   if (listenersAttached) return;
   listenersAttached = true;
@@ -77,7 +87,7 @@ const connectDB = async () => {
   const usesSrv = mongoUri.startsWith('mongodb+srv://');
   const useTls = process.env.MONGODB_TLS === 'true' || usesSrv;
   const isLocalMongo = isLoopbackMongoUri(mongoUri);
-  if (!useTls && !isLocalMongo) {
+  if (!useTls && !isLocalMongo && !isDockerMongoUri(mongoUri)) {
     throw new Error('MongoDB TLS is required for non-loopback connections');
   }
 
@@ -147,3 +157,4 @@ const connectDB = async () => {
 
 module.exports = connectDB;
 module.exports.isLoopbackMongoUri = isLoopbackMongoUri;
+module.exports.isDockerMongoUri = isDockerMongoUri;

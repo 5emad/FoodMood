@@ -1,4 +1,5 @@
 export const ADMIN_TAB_NAMES = [
+  'dashboard',
   'reports',
   'weeks',
   'orders',
@@ -9,6 +10,7 @@ export const ADMIN_TAB_NAMES = [
   'payments',
   'guests',
   'announcements',
+  'surveys',
   'backup',
 ];
 
@@ -17,12 +19,12 @@ export function isAdminTab(name) {
 }
 
 export function adminTabPath(tab) {
-  const name = isAdminTab(tab) ? tab : 'reports';
+  const name = isAdminTab(tab) ? tab : 'dashboard';
   return `/admin/${name}`;
 }
 
 export function tabFromPathname(pathname) {
   const parts = String(pathname || '').split('/').filter(Boolean);
   if (parts[0] === 'admin' && isAdminTab(parts[1])) return parts[1];
-  return 'reports';
+  return 'dashboard';
 }

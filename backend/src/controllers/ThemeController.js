@@ -30,7 +30,7 @@ function tomanSuffixCss() {
 class ThemeController {
   static async variables(_req, res) {
     const settings = await AppSetting.findOne({ key: 'default' }).lean().catch(() => null);
-    const { primary, primaryLight, primaryDark, gradientFrom, gradientTo } = BRAND;
+    const { primary, primaryLight, primaryDark } = BRAND;
     const uiFont = resolveUiFont(settings?.uiFont);
 
     res.type('text/css');
@@ -51,12 +51,12 @@ class ThemeController {
       `  --text-muted: #5A738C;`,
       `  --text-dim: #8A9DB0;`,
       `  --surface-card: color-mix(in srgb, ${primary} 4%, #ffffff);`,
-      `  --sidebar-bg: linear-gradient(185deg, #0B1A3D 0%, #0A1530 55%, #060E1F 100%);`,
+      `  --sidebar-bg: #0E1D40;`,
       `  --sidebar-text: #E8F1F8;`,
       `  --sidebar-muted: #7EB3D9;`,
       `  --sidebar-dim: #4A7A9E;`,
       `  --menu-hover-bg: color-mix(in srgb, ${primary} 14%, transparent);`,
-      `  --menu-active-bg: linear-gradient(135deg, color-mix(in srgb, ${primary} 38%, transparent), color-mix(in srgb, ${primaryDark} 24%, transparent));`,
+      `  --menu-active-bg: color-mix(in srgb, ${primary} 34%, transparent);`,
       `  --font-family: ${fontStack(uiFont)};`,
       `  --toman-suffix: ${tomanSuffixCss()};`,
       '}',
@@ -80,7 +80,8 @@ class ThemeController {
       '  font-weight: 400 !important;',
       '}',
       '.page-header, .day-card-header, .auth-side, .home-hero, .table thead th {',
-      `  background: linear-gradient(135deg, ${gradientFrom}, ${gradientTo}) !important;`,
+      // Enterprise look: flat brand surface instead of a gradient.
+      `  background: ${primaryDark} !important;`,
       '}',
       'body.admin-body .sidebar.sidebar-nav-panel {',
       '  background: var(--sidebar-bg) !important;',

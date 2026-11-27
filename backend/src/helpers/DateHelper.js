@@ -187,4 +187,5 @@ module.exports = {
   getPersianMonthRange,
   daysInJalaliMonth,
   getJalaliWeekTitle,
+  getCurrentPersianParts,
 };

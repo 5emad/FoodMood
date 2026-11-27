@@ -8,13 +8,19 @@ import TableActions from '../shared/TableActions';
 import { useJalaliDatepicker } from '../../../hooks/useJalaliDatepicker';
 import { jdate } from '../../../utils/format';
 
+const PRIORITIES = [
+  { value: 'info', label: 'عادی', icon: 'fa-circle-info' },
+  { value: 'important', label: 'مهم', icon: 'fa-star' },
+  { value: 'urgent', label: 'فوری', icon: 'fa-triangle-exclamation' },
+];
+
 export default function AnnouncementsTab() {
   const { toast } = useToast();
   const [items, setItems] = useState([]);
   const [depts, setDepts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ id: '', title: '', body: '', audience: 'all', isActive: true, jalaliExpiresAt: '', departmentIds: [] });
+  const [form, setForm] = useState({ id: '', title: '', body: '', audience: 'all', isActive: true, jalaliExpiresAt: '', departmentIds: [], priority: 'info' });
 
   useJalaliDatepicker(showForm);
   async function load() {
@@ -28,7 +34,7 @@ export default function AnnouncementsTab() {
   useEffect(() => { load(); }, []);
 
   function openAdd() {
-    setForm({ id: '', title: '', body: '', audience: 'all', isActive: true, jalaliExpiresAt: '', departmentIds: [] });
+    setForm({ id: '', title: '', body: '', audience: 'all', isActive: true, jalaliExpiresAt: '', departmentIds: [], priority: 'info' });
     setShowForm(true);
   }
 
@@ -41,6 +47,7 @@ export default function AnnouncementsTab() {
       isActive: item.isActive !== false,
       jalaliExpiresAt: item.jalaliExpiresAt || '',
       departmentIds: (item.departmentIds || []).map(String),
+      priority: item.priority || 'info',
     });
     setShowForm(true);
   }
@@ -52,6 +59,7 @@ export default function AnnouncementsTab() {
       body: form.body.trim(),
       audience: form.audience,
       isActive: form.isActive,
+      priority: form.priority,
       jalaliExpiresAt: form.jalaliExpiresAt || null,
       departmentIds: form.audience === 'department' ? form.departmentIds : [],
     };
@@ -96,6 +104,16 @@ export default function AnnouncementsTab() {
               <div className="form-group">
                 <label className="form-label">متن اطلاعیه *</label>
                 <textarea className="form-control" id="ann_body" rows={4} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} required maxLength={2000} placeholder="متن پیام برای کاربران" />
+              </div>
+              <div className="form-group">
+                <label className="form-label">اهمیت</label>
+                <div className="ann-priority-pick" role="radiogroup" aria-label="اهمیت اطلاعیه">
+                  {PRIORITIES.map((p) => (
+                    <button key={p.value} type="button" role="radio" aria-checked={form.priority === p.value} className={`ann-priority-opt ann-priority-opt--${p.value}${form.priority === p.value ? ' is-active' : ''}`} onClick={() => setForm({ ...form, priority: p.value })}>
+                      <i className={`fas ${p.icon}`} /> {p.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <div className="form-group">
@@ -146,11 +164,12 @@ export default function AnnouncementsTab() {
       <div className="table-wrap" id="announcementsTableWrap">
         {loading ? <AdminSpinner /> : (
           <table className="table">
-            <thead><tr><th>عنوان</th><th>مخاطب</th><th>وضعیت</th><th>انقضا</th><th>تاریخ</th><th>عملیات</th></tr></thead>
+            <thead><tr><th>عنوان</th><th>اهمیت</th><th>مخاطب</th><th>وضعیت</th><th>انقضا</th><th>تاریخ</th><th>عملیات</th></tr></thead>
             <tbody>
               {items.length ? items.map((a) => (
                 <tr key={a._id}>
                   <td style={{ fontWeight: 700 }}>{a.title}</td>
+                  <td><span className={`ann-pill ann-pill--${a.priority || 'info'}`}>{(PRIORITIES.find((p) => p.value === (a.priority || 'info')) || PRIORITIES[0]).label}</span></td>
                   <td><span className="badge badge-primary">{a.audience === 'department' ? 'واحد' : 'همه'}</span></td>
                   <td><span className={`badge badge-${a.isActive ? 'success' : 'gray'}`}>{a.isActive ? 'فعال' : 'غیرفعال'}</span></td>
                   <td>{a.jalaliExpiresAt || '—'}</td>
@@ -160,7 +179,7 @@ export default function AnnouncementsTab() {
                     <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(a._id)} title="حذف"><i className="fas fa-trash" /></button>
                   </TableActions>
                 </tr>
-              )) : <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>اطلاعیه‌ای ثبت نشده</td></tr>}
+              )) : <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>اطلاعیه‌ای ثبت نشده</td></tr>}
             </tbody>
           </table>
         )}

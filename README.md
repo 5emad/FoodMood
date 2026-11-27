@@ -2,7 +2,7 @@
 
 سیستم رزرو و سفارش غذا برای سازمان‌ها.
 
-**راهنمای کامل:** [RAHNAMA.md](./RAHNAMA.md)
+**راهنمای کامل:** [RAHNAMA.md](./RAHNAMA.md) · **استقرار Docker و مهاجرت داده:** [docs/DOCKER.md](./docs/DOCKER.md) · **نسخه اندروید (PWA/TWA):** [docs/ANDROID.md](./docs/ANDROID.md)
 
 **استقرار LDAP روی لینوکس (گواهی CA + Active Directory):** [docs/LDAP-PRODUCTION.md](./docs/LDAP-PRODUCTION.md)
 

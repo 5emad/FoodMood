@@ -46,6 +46,11 @@ const userSchema = new mongoose.Schema({
     enum: ['user', 'admin', 'superadmin'],
     default: 'user',
   },
+  /** Panel sections an admin may use (empty/undefined = all). Superadmin ignores it. */
+  adminPermissions: {
+    type: [String],
+    default: undefined,
+  },
   superTokenHash: {
     type: String,
     default: '',

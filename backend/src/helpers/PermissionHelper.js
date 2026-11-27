@@ -3,7 +3,9 @@ const { getSettingsLean } = require('../services/SettingsService');
 const { isEnabledFlag } = require('./SettingFlags');
 const { isPaymentEnabled } = require('./PaymentConfigHelper');
 
-const ADMIN_TABS = ['reports', 'weeks', 'orders', 'foods', 'users', 'departments', 'finance', 'payments', 'guests', 'announcements', 'backup'];
+const { ADMIN_SECTIONS, getAdminPermissions } = require('./AdminAccessHelper');
+
+const ADMIN_TABS = ADMIN_SECTIONS;
 const STATEMENT_DISABLED_MESSAGE = 'در حال حاضر در دسترس نیست';
 
 function isSuperadmin(user = {}) {
@@ -28,18 +30,21 @@ async function getAdminCapabilities(user) {
   const reportsAccess = await getReportsAccessForUser(user);
   const superadmin = isSuperadmin(user);
   const admin = isAdminPortalUser(user);
+  const permissions = await getAdminPermissions(user);
   return {
     role: user?.role || '',
     isSuperadmin: superadmin,
     isAdmin: admin,
     reportsAccess,
+    restricted: !!permissions,
     tabs: ADMIN_TABS.reduce((acc, tab) => {
-      acc[tab] = canAccessTab(user, tab);
+      acc[tab] = canAccessTab(user, tab) && (!permissions || permissions.includes(tab));
       return acc;
     }, {}),
     features: {
       superSettings: superadmin,
-      backup: admin,
+      backup: admin && (!permissions || permissions.includes('backup')),
+      adminAccess: superadmin,
       backupRestore: superadmin,
       security: superadmin,
       financePdf: admin,

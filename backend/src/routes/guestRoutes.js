@@ -7,7 +7,7 @@ const OrderController = require('../controllers/OrderController');
 const AnnouncementController = require('../controllers/AnnouncementController');
 const { createWafParamsRestoreMiddleware } = require('../middleware/firewtwallPatches');
 const { guestLoginLimiter, guestCaptchaLimiter, guestMagicLimiter } = require('../middleware/rateLimiter');
-const { mountStatementAndPaymentRoutes } = require('./portalSharedRoutes');
+const { mountStatementAndPaymentRoutes, mountSurveyRoutes } = require('./portalSharedRoutes');
 
 /**
  * پرتال مهمان: /api/guest
@@ -29,6 +29,7 @@ router.use(guestAuthMiddleware);
 router.get('/me', GuestPortalController.me);
 router.get('/bootstrap', GuestPortalController.bootstrap);
 router.get('/announcements', AnnouncementController.getActive);
+mountSurveyRoutes(router);
 
 router.get('/menu/active-weeks', MenuController.listActiveWeeks);
 router.get('/menu/active', MenuController.getWeeklyMenu);
