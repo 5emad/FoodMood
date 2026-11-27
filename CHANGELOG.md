@@ -26,6 +26,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 
 ### Security
 - Survey answers store no user, department, IP or precise time and use random ids; duplicate voting is prevented with a separate HMAC receipt that cannot be joined to the answers.
+- Upgrade `multer` 1.4.5-lts → 2.5.0 to fix denial-of-service issues in multipart handling (CVE-2025-47935, CVE-2025-47944; CVSS 7.5 High). Upload limits and error codes are unchanged.
 - `npm audit`: 0 known vulnerabilities (backend and frontend) at release time.
 
 
